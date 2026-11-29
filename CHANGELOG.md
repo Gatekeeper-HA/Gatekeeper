@@ -468,6 +468,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   sounds from before the window, such as the previous report's last knock. When the top
   score's hour began before the window, the *Knocks heard* line adds *, which began before
   this report's window* (`knocks.top_before_window`).
+- **Daily report: the knock line says when its checks stop** (#218). The window's last
+  knock stats line can be up to an hour before the report runs, and sounds after it are in
+  neither the count nor the top score, so a knock heard then could score above the line's
+  *top score*. The line now says *N sound(s) checked to <time>* (`knocks.checked_to`).
 - **The delivery guess sees visitors who rang or knocked.** A visit started by the doorbell
   button or a knock while the person was on camera is on their own track, but the guess
   skipped every visit not started by a person's dwell, so visitors who rang (the likeliest

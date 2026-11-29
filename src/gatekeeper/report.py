@@ -506,14 +506,20 @@ def knock_stats(lines: list[str], window_start: float | None = None) -> dict:
     ``top_before_window``: that hour began before ``window_start``. The listener's hours
     run from Gatekeeper's start, not the report's, so the window's first stats line also
     covers sounds from before it, such as the previous report's last knock: a top score
-    over the threshold on a day with no knock is then not a knock missed."""
+    over the threshold on a day with no knock is then not a knock missed.
+    ``checked_to``: when the window's last stats line was logged. Sounds after it (up to
+    an hour before the report runs) are in neither ``checks`` nor ``top_score``, so a knock
+    heard then can score above the top score (#218)."""
     hours = checks = 0
     top, top_at, top_from = 0.0, None, None
+    checked_to = None
     for line in lines:
         m = GATEKEEPER_LINE.match(line)
         if k := KNOCK_STATS.match(m["message"] if m else line):
             hours += 1
             checks += int(k["checks"])
+            if m:
+                checked_to = local(log_time(m["time"]))
             if float(k["top"]) > top:
                 top = float(k["top"])
                 top_at = local(log_time(m["time"])) if m else None
@@ -523,6 +529,7 @@ def knock_stats(lines: list[str], window_start: float | None = None) -> dict:
         "checks": checks,
         "top_score": top if hours else None,
         "top_at": top_at,
+        "checked_to": checked_to,
         "top_before_window": bool(
             window_start is not None and top_from is not None and top_from < window_start
         ),
@@ -1982,7 +1989,9 @@ def summary_lines(report: dict) -> list[str]:
                 else ""
             )
             + (
-                f"; {kn['checks']} sound(s) checked, top score {kn['top_score']:.2f}"
+                f"; {kn['checks']} sound(s) checked"
+                + (f" to {kn['checked_to']}" if kn.get("checked_to") else "")
+                + f", top score {kn['top_score']:.2f}"
                 + (f" in the hour to {kn['top_at']}" if kn.get("top_at") else "")
                 + (
                     ", which began before this report's window"
