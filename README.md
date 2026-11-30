@@ -791,7 +791,8 @@ page, a picture or a password.
 - **The hub's name points at the relay while the tunnel is up**, and back at the home
   address when it closes or Cloud Plus ends. Gatekeeper tells the name service which.
   At home too, pages then go out to the relay and back, which is quick. Live still
-  goes direct over the home network.
+  goes direct over the home network, and [away from home](#live) through the relay's
+  TURN server.
 - **Each phone keeps its own address** on the way in, so the
   [limit on wrong passwords](#the-web-page) counts each phone on its own.
 - **The log says** `relay: tunnel up through relay.gatekeeperhome.net` when it's open, and
@@ -846,8 +847,22 @@ is published on `SERVER_IP` to carry the video and sound, and only for sessions 
 that way. The camera's audio is AAC, which WebRTC can't carry, so go2rtc's
 `<camera>_live` streams (`go2rtc/go2rtc.yaml`) make it Opus while someone watches.
 
+**Away from home** (Cloud Plus, with the [relay tunnel](#away-from-home) up), Live works
+too, talking back included.
+- **The page gives the phone the relay's TURN server**, with credentials good for a few
+  hours. The hub gets them from the name service.
+- **Gatekeeper adds the home's public address to go2rtc's answer.** It learns that address
+  from the relay's own STUN server, never a third party's.
+- **A phone that can't reach go2rtc directly relays through TURN** to that address. No
+  port forwarding is needed: go2rtc's own packets open the way out through the router.
+- **The video and sound stay encrypted end to end** (DTLS-SRTP), so the relay only passes
+  them on.
+
+The log says `relay: Live away from home goes through the relay` the first time. Without
+Cloud Plus nothing changes: no STUN lookups and no TURN.
+
 **From a notification.** Tapping a Gatekeeper notification opens the Live page, so you see
-who it is and can talk to them at once (on your home network; the login is remembered).
+who it is and can talk to them at once (the login is remembered).
 
 **Talking back.** Tap *Talk* and your phone's microphone goes to the doorbell's speaker
 (go2rtc's talk stream, the one Gatekeeper speaks through). The moment you start,

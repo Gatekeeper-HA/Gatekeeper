@@ -170,6 +170,12 @@ class NameService:
         back at its home address ("home")."""
         self._send("PUT", f"/v1/hubs/{self.hub_id}/route", {"via": via})
 
+    def turn(self) -> dict:
+        """TURN credentials for the Live page (tunnel.py, ``Tunnel.ice``): ``urls`` (the
+        relay's STUN and TURN), ``username``, ``credential`` and ``until``. Stop without Cloud
+        Plus."""
+        return self._send("POST", f"/v1/hubs/{self.hub_id}/turn", {})
+
 
 class Acme:
     """A small ACME client (RFC 8555): an account, and a certificate for one name by DNS-01.

@@ -11,6 +11,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   is an outage (`own_perception.outages`, *stream down N min (from … to …)*), and
   `camera_watched` fails on it when own perception starts the visits. The hourly blind
   hours missed an outage shorter than a stats hour (#216).
+- **Live away from home, through the relay's TURN server** (Cloud Plus; README, *Live*).
+  - While the relay tunnel is up, the Live page gives the browser the relay's STUN and TURN
+    servers, with credentials from the name service (`POST /v1/hubs/<id>/turn`). The hub
+    keeps them until an hour before they end.
+  - Gatekeeper adds the home's public address to go2rtc's answer, next to its home-network
+    candidate. It learns the address from the relay's own STUN server, rechecked every
+    10 minutes.
+  - A phone that can't reach go2rtc directly relays through TURN to that address. go2rtc's
+    own packets open the router, so there's no port forwarding.
+  - Talking back works the same way. Without Cloud Plus nothing changes.
+  - The relay's TURN server allows 12 allocations per set of credentials, up from 4: a Live
+    view with talking back can take four, and every phone of a hub shares them.
 - **A hub's name follows its tunnel** (Cloud Plus). Once the tunnel is up, the hub has the
   name service point its name at the relay (`PUT /v1/hubs/<id>/route`, A and AAAA). When
   the tunnel closes or Cloud Plus ends, the name points back at the home address, which
@@ -485,6 +497,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Live waits up to 20 s for go2rtc's answer, not 10.** go2rtc starts the stream before it
+  answers. That usually takes about 5 s, but once took over 10, and the page said the
+  camera's stream wasn't available. The log now says how long go2rtc took.
 - **A doorbell press during a visit's last listening turn is answered** (#178). A press
   merged into a running visit only changed the lines picked after it, and the press reply
   can't speak mid-visit, so someone who rang after the no-answer line heard nothing at all.
