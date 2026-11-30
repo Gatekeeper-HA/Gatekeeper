@@ -492,6 +492,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **The Live page says what Talk is doing, and a second tap cancels cleanly.**
+  - **Before:** after a tap on *Talk* the page showed nothing until the microphone was
+    connected, which can take 10 s through the relay. A second tap then cancelled it
+    silently, with a script error. After *Stop talking*, the page still said "Talking".
+  - **Now:** it says *Starting the microphone...*, then *Connecting the microphone...*, with
+    the button reading *Cancel*. *Talking* appears only once the sound is connected, and the
+    line goes back to the video's state afterwards.
+  - **The video too:** tapping *HD* while *Normal* was still connecting could apply the old
+    answer to the new connection. Each start now replaces the one before, and a late answer
+    is dropped.
 - **Live waits up to 20 s for go2rtc's answer, not 10.** go2rtc starts the stream before it
   answers. That usually takes about 5 s, but once took over 10, and the page said the
   camera's stream wasn't available. The log now says how long go2rtc took.
