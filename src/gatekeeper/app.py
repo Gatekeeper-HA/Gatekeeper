@@ -851,7 +851,9 @@ def main() -> None:
             settings_page=settings_page,
             hosts=hosts,
         )
-        start_tunnel(settings, hub_name, server)
+        tunnel = start_tunnel(settings, hub_name, server)
+        if tunnel is not None and live is not None:
+            live.relay = tunnel  # Live away from home through the relay's TURN server
     start_thread(
         "sweep", tracker.sweep_forever, settings.sweep_interval_seconds, on_sweep=health.sweep_done
     )

@@ -1,13 +1,18 @@
 // The Live page (live.py): the door's video and sound over WebRTC, through go2rtc, and
-// talking back. The page gives its token, and how often a talk is renewed (RENEW_SECONDS).
+// talking back. The page gives its token, how often a talk is renewed (RENEW_SECONDS), and
+// with Cloud Plus the relay's STUN and TURN servers, for away from home.
 const RENEW = Number(document.body.dataset.renew) || 10;
+let ICE = [];
+try { ICE = JSON.parse(document.body.dataset.ice || '[]'); } catch (e) { ICE = []; }
+// How long to wait for this side's addresses: the relay's take a moment to get.
+const GATHER = ICE.length ? 4000 : 2000;
 const video = document.getElementById('video');
 const state = document.getElementById('state');
 let pc = null;
 async function start(hd) {
   if (pc) pc.close();
   state.textContent = 'Connecting...';
-  pc = new RTCPeerConnection();
+  pc = new RTCPeerConnection({iceServers: ICE});
   pc.addTransceiver('video', {direction: 'recvonly'});
   pc.addTransceiver('audio', {direction: 'recvonly'});
   const stream = new MediaStream();
@@ -16,14 +21,15 @@ async function start(hd) {
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
     state.textContent = s === 'connected' ? (hd ? 'Live, HD' : 'Live') :
-      s === 'failed' ? 'Could not connect: is go2rtc\'s port 8555 open on this network?' : s;
+      s !== 'failed' ? s : ICE.length ? 'Could not connect, even through the relay.' :
+      'Could not connect: is go2rtc\'s port 8555 open on this network?';
   };
   await pc.setLocalDescription(await pc.createOffer());
   // All this side's addresses in the offer: Gatekeeper passes it on in one go.
   await new Promise(done => {
     if (pc.iceGatheringState === 'complete') return done();
     pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
-    setTimeout(done, 2000);
+    setTimeout(done, GATHER);
   });
   const r = await fetch('offer?hd=' + (hd ? 1 : 0), {
     method: 'POST', body: pc.localDescription.sdp,
@@ -47,13 +53,13 @@ async function startTalk() {
     mic = await navigator.mediaDevices.getUserMedia(
       {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
   } catch (e) { state.textContent = 'No microphone: ' + e.message; return; }
-  talk = new RTCPeerConnection();
+  talk = new RTCPeerConnection({iceServers: ICE});
   for (const track of mic.getAudioTracks()) talk.addTransceiver(track, {direction: 'sendonly'});
   await talk.setLocalDescription(await talk.createOffer());
   await new Promise(done => {
     if (talk.iceGatheringState === 'complete') return done();
     talk.onicegatheringstatechange = () => talk.iceGatheringState === 'complete' && done();
-    setTimeout(done, 2000);
+    setTimeout(done, GATHER);
   });
   const r = await fetch('talk', {
     method: 'POST', body: talk.localDescription.sdp,

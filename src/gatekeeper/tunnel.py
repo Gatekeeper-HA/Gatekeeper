@@ -16,6 +16,11 @@ the hub name's own certificate: the relay passes each connection on still encryp
   (the relay keeps the newer of two for a name), so phones hardly notice.
 - **Not with a weak password.** Through the relay the page faces the internet, so the tunnel
   stays off while ``WEB_PASSWORD`` is shorter than ``MIN_PASSWORD`` characters (app.py).
+- **Live away from home** (``ice``, for live.py). The tunnel carries pages, not Live's video:
+  that goes over WebRTC, through the relay's TURN server when the phone can't reach the hub
+  directly. While the tunnel is up, the Live page gets short-lived TURN credentials from the
+  name service (``POST /v1/hubs/<id>/turn``), and the home's public address, which the hub
+  learns from the relay's own STUN server (not a third party's).
 
 SniTun's client does the tunnel (``snitun``, the ``remote`` extra).
 """
@@ -25,8 +30,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime
+import ipaddress
 import logging
+import os
 import socket
+import struct
 import threading
 import time
 from collections.abc import Callable
@@ -46,11 +54,74 @@ RENEW_BEFORE = 300.0  # seconds: a new tunnel this long before the pass runs out
 MIN_RENEW = 60.0  # seconds: never sooner than this after connecting
 RETRY = (15.0, 60.0, 300.0, 900.0)  # seconds: after the 1st, 2nd... failure in a row
 READ_SIZE = 64 * 1024
+TURN_LEFT = 3600.0  # seconds: new TURN credentials when the current ones have less left
+ICE_RETRY = 60.0  # seconds: after the name service didn't give TURN credentials
+ADDRESS_RECHECK = 600.0  # seconds: the home's public address is looked up again after this
+STUN_PORT = 3478
+STUN_COOKIE = 0x2112A442
 
 
 def strong(password: str) -> bool:
     """A password fit to face the internet."""
     return len(password) >= MIN_PASSWORD
+
+
+def public_address(host: str, port: int = STUN_PORT, timeout: float = 1.0, tries: int = 3) -> str:
+    """This home's public IPv4 address, as the STUN server at ``host`` sees it (a Binding
+    request, RFC 8489). "" if it doesn't answer."""
+    try:
+        where = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_DGRAM)[0][4]
+    except OSError:
+        return ""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(timeout)
+        for _ in range(tries):
+            ask = os.urandom(12)
+            try:
+                s.sendto(struct.pack("!HHI", 0x0001, 0, STUN_COOKIE) + ask, where)
+                while True:  # until this request's answer, or the timeout
+                    found = _mapped(s.recv(2048), ask)
+                    if found:
+                        return found
+            except TimeoutError:
+                continue
+            except OSError:
+                return ""
+    return ""
+
+
+def _mapped(data: bytes, ask: bytes) -> str:
+    """The IPv4 address in a STUN Binding success answer to ``ask`` (its transaction id)."""
+    if len(data) < 20:
+        return ""
+    kind, length, cookie = struct.unpack("!HHI", data[:8])
+    if kind != 0x0101 or cookie != STUN_COOKIE or data[8:20] != ask:
+        return ""
+    body, i, plain = data[20 : 20 + length], 0, ""
+    while i + 4 <= len(body):
+        attribute, size = struct.unpack("!HH", body[i : i + 4])
+        value = body[i + 4 : i + 4 + size]
+        if attribute in (0x0020, 0x0001) and len(value) >= 8 and value[1] == 0x01:  # IPv4
+            raw = value[4:8]
+            if attribute == 0x0020:  # XOR-MAPPED-ADDRESS
+                xor = struct.pack("!I", STUN_COOKIE)
+                return str(
+                    ipaddress.IPv4Address(bytes(a ^ b for a, b in zip(raw, xor, strict=True)))
+                )
+            plain = str(ipaddress.IPv4Address(raw))  # MAPPED-ADDRESS, from an old server
+        i += 4 + size + (-size % 4)
+    return plain
+
+
+def _stun(urls: list[str]) -> tuple[str, int] | None:
+    """The STUN server among TURN credentials' ``urls`` ("stun:host:port")."""
+    for url in urls:
+        if url.startswith("stun:"):
+            host, _, port = url[5:].partition("?")[0].rpartition(":")
+            if host and port.isdigit():
+                return host, int(port)
+            return url[5:].partition("?")[0], STUN_PORT
+    return None
 
 
 class _Bridge(ChannelFlowControlBase):
@@ -136,12 +207,55 @@ class Tunnel:
         self._routed = False  # the name points at the relay
         self.up = False
         self.thread: threading.Thread | None = None
+        self._ice_lock = threading.Lock()  # the web page's threads ask
+        self._turn: dict | None = None  # the current TURN credentials
+        self._ice_failed = float("-inf")  # when the name service last didn't give them
+        self._address = ""  # the home's public address
+        self._address_at = float("-inf")  # when it was last looked up
+        self._address_said: bool | None = None  # whether the log last said it was found
 
     def _say(self, level: int, message: str, *args) -> None:
         text = message % args
         if text != self._said:
             self._said = text
             log.log(level, text)
+
+    def ice(self) -> dict | None:
+        """For the Live page, while the tunnel is up: ``servers``, the relay's STUN and TURN
+        with credentials (for the browser's ``iceServers``), and ``address``, this home's
+        public IPv4 address ("" if the relay's STUN server didn't say). None while the tunnel
+        is down, or if the name service didn't give credentials: Live then works at home only."""
+        client = self._client
+        if not self.up or client is None:
+            return None
+        with self._ice_lock:
+            now = self._clock()
+            turn = self._turn
+            if turn is None or turn["until"] - TURN_LEFT <= now:
+                if now < self._ice_failed + ICE_RETRY:
+                    return None
+                try:
+                    turn = self._turn = client.turn()
+                except Exception as e:  # noqa: BLE001 (Live still works at home)
+                    self._ice_failed = now
+                    log.warning("relay: no TURN credentials for Live away from home (%s)", e)
+                    return None
+            if now >= self._address_at + ADDRESS_RECHECK:
+                self._address_at = now
+                stun = _stun(turn["urls"])
+                found = public_address(*stun) if stun else ""
+                if bool(found) is not self._address_said:  # each change logged once
+                    self._address_said = bool(found)
+                    log.log(
+                        logging.INFO if found else logging.WARNING,
+                        "relay: Live away from home goes through the relay"
+                        if found
+                        else "relay: the relay's STUN server didn't give the home's public "
+                        "address, so Live away from home may not connect",
+                    )
+                self._address = found
+            servers = [{k: turn[k] for k in ("urls", "username", "credential")}]
+            return {"servers": servers, "address": self._address}
 
     async def _pass(self) -> tuple[dict | None, float]:
         """A pass, or None and how long to wait before asking again."""
