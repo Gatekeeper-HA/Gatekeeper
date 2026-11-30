@@ -462,6 +462,25 @@ def test_a_name_pointing_at_the_relay_is_as_it_should_be(tmp_path, service, acme
     assert "doesn't resolve" not in caplog.text
 
 
+def test_turn_credentials_for_live_need_cloud_plus(tmp_path, service, acme, clock):
+    """The Live page's TURN credentials (tunnel.Tunnel.ice), from the real name service."""
+    from cryptography.fernet import Fernet
+
+    from hubnames.service import Relay
+
+    h = hub(tmp_path, service, acme, clock)
+    h.step()
+    service.relay = Relay("relay.hubs.example", (Fernet.generate_key().decode(),), "secret")
+    client = h.service()
+    with pytest.raises(hubname.Stop, match="Cloud Plus"):
+        client.turn()
+    service.store.set_plus(client.hub_id, clock[0] + 86400)
+    turn = client.turn()
+    assert turn["urls"][0] == "stun:relay.hubs.example:3478"
+    assert turn["username"].endswith(":" + client.hub_id)
+    assert turn["credential"] and turn["until"] > clock[0]
+
+
 def test_a_home_address_is_a_private_ipv4():
     assert hubname.home_address(["", "example.com", "8.8.8.8", HOME]) == HOME
     assert hubname.home_address(["10.1.2.3"]) == "10.1.2.3"
