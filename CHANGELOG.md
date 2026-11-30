@@ -492,6 +492,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Live and Talk start about 4 s sooner with Cloud Plus.**
+  - **The cause:** the page sent its offer only once the browser said it had all its
+    network addresses, or after 4 s. With the relay's servers, the browser can take longer
+    than that (a network that never answers the relay), though the relay's own address is
+    in after about 0.15 s.
+  - **The fix:** the page sends the offer 0.25 s after the relay's address arrives. That
+    address reaches the hub from anywhere, and the home network's own addresses come first.
+  - **Measured on the rig:** from tapping *Talk* to *Talking*, 4.8 s down to 1.2 s through
+    the relay, and 0.9 s at home. Live's start went from 9.5 s to 5.5 s; most of the rest
+    is go2rtc starting the stream's sound conversion.
 - **Talking back from the Live page reaches the doorbell's speaker** (#107 never did).
   - **The cause:** the page sent the microphone as `sendonly`, and go2rtc takes a
     connection that only sends as a new source for the talk stream, so the sound never went

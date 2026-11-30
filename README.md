@@ -869,8 +869,9 @@ who it is and can talk to them at once (the login is remembered).
 Gatekeeper steps out: the conversation it's having at the door ends at once, and it greets
 nobody while you talk (a visitor arriving is still notified). The page renews that every
 10 s while you talk; if it closes, Gatekeeper is back 30 s later. Connecting the microphone
-takes a few seconds, longer through the relay: the page says so, and tapping *Cancel* stops
-it.
+takes about a second: the page says so, and tapping *Cancel* stops it. The camera plays your
+voice a moment after you speak, from its own buffer: about 2.4 s on a Reolink doorbell, the
+same as for Gatekeeper's voice. So leave a pause for the answer, as on a walkie-talkie.
 
 Browsers give the microphone only to an HTTPS page, so talking back needs `WEB_TLS=1`.
 The page is then at `https://<SERVER_IP>:8098/` (an old `http://` link is sent there). It
