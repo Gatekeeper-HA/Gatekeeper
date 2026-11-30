@@ -89,7 +89,10 @@ async function startTalk() {
   }
   if (me !== attempt) { for (const t of mic.getTracks()) t.stop(); return; }
   const conn = talk = new RTCPeerConnection({iceServers: ICE});
-  for (const track of mic.getAudioTracks()) conn.addTransceiver(track, {direction: 'sendonly'});
+  // sendrecv, not sendonly: go2rtc takes a connection that only sends as a new source for
+  // the stream, and never passes it on. With sendrecv it's a viewer whose sound goes to the
+  // camera's speaker (its backchannel), as with Gatekeeper's own voice (talkback.py).
+  for (const track of mic.getAudioTracks()) conn.addTransceiver(track, {direction: 'sendrecv'});
   conn.onconnectionstatechange = () => {
     if (talk !== conn) return;
     if (conn.connectionState === 'connected') {
