@@ -5,7 +5,9 @@ import base64
 import logging
 import socket
 import ssl
+import struct
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -249,3 +251,118 @@ def test_a_closed_tunnel_sends_the_name_home_until_it_reconnects(monkeypatch):
 
     asyncio.run(main())
     assert routes == ["relay", "home", "relay"]
+
+
+class Stun:
+    """A STUN server on 127.0.0.1 that says each Binding request comes from ``address``
+    (XOR-MAPPED-ADDRESS, or the old MAPPED-ADDRESS with ``plain``)."""
+
+    def __init__(self, address="1.2.3.4", plain=False, answer=True):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.asked = 0
+        raw = socket.inet_aton(address)
+        if plain:
+            self.attribute = struct.pack("!HHBBH", 0x0001, 8, 0, 1, 50000) + raw
+        else:
+            xor = bytes(
+                a ^ b for a, b in zip(raw, struct.pack("!I", tunnel.STUN_COOKIE), strict=True)
+            )
+            self.attribute = struct.pack("!HHBBH", 0x0020, 8, 0, 1, 50000 ^ 0x2112) + xor
+        self.answer = answer
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            try:
+                data, where = self.sock.recvfrom(2048)
+            except OSError:
+                return
+            self.asked += 1
+            if not self.answer or data[:2] != b"\x00\x01":
+                continue
+            # Another request's answer first: it must be ignored.
+            other = struct.pack("!HHI", 0x0101, len(self.attribute), tunnel.STUN_COOKIE)
+            self.sock.sendto(other + b"x" * 12 + self.attribute, where)
+            head = struct.pack("!HHI", 0x0101, len(self.attribute), tunnel.STUN_COOKIE)
+            self.sock.sendto(head + data[8:20] + self.attribute, where)
+
+    def close(self):
+        self.sock.close()
+
+
+def test_the_homes_public_address_from_the_relays_stun_server():
+    for plain in (False, True):
+        server = Stun("1.2.3.4", plain=plain)
+        assert tunnel.public_address("127.0.0.1", server.port) == "1.2.3.4"
+        server.close()
+    silent = Stun(answer=False)
+    assert tunnel.public_address("127.0.0.1", silent.port, timeout=0.05, tries=2) == ""
+    assert silent.asked == 2
+    silent.close()
+    assert tunnel.public_address("no-such-host.invalid") == ""
+
+
+def test_the_stun_server_is_the_one_among_the_turn_urls():
+    urls = ["stun:relay.hubs.example:3478", "turn:relay.hubs.example:3478?transport=udp"]
+    assert tunnel._stun(urls) == ("relay.hubs.example", 3478)
+    assert tunnel._stun(["stun:relay.hubs.example"]) == ("relay.hubs.example", 3478)
+    assert tunnel._stun(["turn:relay.hubs.example:3478"]) is None
+
+
+def test_live_gets_turn_credentials_and_the_public_address_while_the_tunnel_is_up(caplog):
+    caplog.set_level(logging.INFO, logger="gatekeeper.tunnel")
+    server = Stun("1.2.3.4")
+    now = [1_000_000.0]
+    asked = []
+
+    class Service:
+        def turn(self):
+            asked.append(now[0])
+            if len(asked) == 2:
+                raise Stop(NO_PLUS)
+            return {"urls": [f"stun:127.0.0.1:{server.port}", "turn:127.0.0.1:3478"],
+                    "username": f"{int(now[0]) + 4 * 3600}:hub", "credential": "c2VjcmV0",
+                    "until": now[0] + 4 * 3600}  # fmt: skip
+
+    t = tunnel.Tunnel(lambda: Service(), lambda sock, address: None, clock=lambda: now[0])
+    assert t.ice() is None  # no tunnel yet
+    t._client, t.up = Service(), True
+    ice = t.ice()
+    assert ice == {
+        "servers": [{"urls": [f"stun:127.0.0.1:{server.port}", "turn:127.0.0.1:3478"],
+                     "username": "1014400:hub", "credential": "c2VjcmV0"}],
+        "address": "1.2.3.4",
+    }  # fmt: skip
+    assert "relay: Live away from home goes through the relay" in caplog.text
+
+    now[0] += 300  # the same credentials, and no new lookup yet
+    assert t.ice() == ice and len(asked) == 1 and server.asked == 1
+
+    now[0] += 3 * 3600  # under TURN_LEFT left: new ones; the service refuses
+    assert t.ice() is None and len(asked) == 2
+    assert "no TURN credentials for Live away from home" in caplog.text
+    now[0] += 30
+    assert t.ice() is None and len(asked) == 2  # not asked again so soon
+    now[0] += tunnel.ICE_RETRY
+    assert t.ice()["servers"][0]["username"] == f"{int(now[0]) + 4 * 3600}:hub"
+    assert server.asked == 2  # the address is looked up again after ADDRESS_RECHECK
+
+    t.up = False
+    assert t.ice() is None
+    server.close()
+
+
+def test_without_the_public_address_live_still_gets_turn(monkeypatch, caplog):
+    monkeypatch.setattr(tunnel, "public_address", lambda host, port: "")
+
+    class Service:
+        def turn(self):
+            return {"urls": ["stun:relay.hubs.example:3478"], "username": "u",
+                    "credential": "c", "until": time.time() + 4 * 3600}  # fmt: skip
+
+    t = tunnel.Tunnel(lambda: Service(), lambda sock, address: None)
+    t._client, t.up = Service(), True
+    assert t.ice()["address"] == ""
+    assert "didn't give the home's public address" in caplog.text
