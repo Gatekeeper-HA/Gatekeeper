@@ -5,19 +5,27 @@ const RENEW = Number(document.body.dataset.renew) || 10;
 const TOKEN = document.body.dataset.token;
 let ICE = [];
 try { ICE = JSON.parse(document.body.dataset.ice || '[]'); } catch (e) { ICE = []; }
-// How long to wait for this side's addresses: the relay's take a moment to get.
+// How long to wait for this side's addresses at most: the relay's take a moment to get.
 const GATHER = ICE.length ? 4000 : 2000;
+// Once the relay's address is in, how long to wait for any others before going.
+const SETTLE = 250;
 const NO_PATH = ICE.length ? 'even through the relay.' :
   'is go2rtc\'s port 8555 open on this network?';
 const video = document.getElementById('video');
 const state = document.getElementById('state');
 const talkButton = document.getElementById('talk');
 
-// All this side's addresses in the offer: Gatekeeper passes it on in one go.
+// This side's addresses in the offer: Gatekeeper passes it on in one go. The browser can take
+// seconds more to say it has them all (a network that never answers the relay), so once the
+// relay's address is in, with a moment for the rest, that's enough: it reaches the hub from
+// anywhere. The home network's own addresses come first.
 function gathered(conn) {
   return new Promise(done => {
     if (conn.iceGatheringState === 'complete') return done();
     conn.onicegatheringstatechange = () => conn.iceGatheringState === 'complete' && done();
+    conn.onicecandidate = e => {
+      if (e.candidate && / typ relay( |$)/.test(e.candidate.candidate)) setTimeout(done, SETTLE);
+    };
     setTimeout(done, GATHER);
   });
 }
