@@ -492,6 +492,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Talking back from the Live page reaches the doorbell's speaker** (#107 never did).
+  - **The cause:** the page sent the microphone as `sendonly`, and go2rtc takes a
+    connection that only sends as a new source for the talk stream, so the sound never went
+    to the camera. go2rtc's stream showed the browser's audio arriving and the camera's
+    backchannel never opened.
+  - **The fix:** `sendrecv`, as Gatekeeper's own voice uses. go2rtc then opens the
+    backchannel, picks the camera's codec (PCMU) and passes the sound on, through the relay
+    too.
 - **The Live page says what Talk is doing, and a second tap cancels cleanly.**
   - **Before:** after a tap on *Talk* the page showed nothing until the microphone was
     connected, which can take 10 s through the relay. A second tap then cancelled it
