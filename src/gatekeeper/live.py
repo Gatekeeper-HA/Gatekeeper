@@ -5,8 +5,9 @@ web page's password, with the page's token), which hands it to go2rtc's API and 
 its answer, so go2rtc's API stays unpublished. Only go2rtc's WebRTC port carries the
 video and sound to the browser, on the home network.
 
-The camera's own audio is AAC, which WebRTC can't carry: the live streams in go2rtc copy
-the video and make the audio Opus (``ffmpeg:<camera>_sub#video=copy#audio=opus``). The
+The camera's own audio is AAC, which WebRTC can't carry: the live streams in go2rtc take
+the video straight from the camera's stream and only the audio through ffmpeg, as Opus
+(``ffmpeg:<camera>_sub#audio=opus``), so they start in well under a second. The
 low-resolution stream is the default: it plays everywhere and is light on a phone; "HD" is
 the full-resolution one.
 
