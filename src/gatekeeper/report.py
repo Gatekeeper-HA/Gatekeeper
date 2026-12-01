@@ -184,6 +184,20 @@ HUB_NAME_GAVE_UP = re.compile(r"^hub name: .*; giving up until Gatekeeper restar
 HUB_NAME_UNRESOLVED = re.compile(r"^hub name: \S+ doesn't resolve to ")
 # logins.Guard's line for each wrong password, from the login page or HTTP Basic.
 WRONG_PASSWORD = re.compile(r"^web: a wrong password from (?P<address>\S+) ")
+# The relay (tunnel.py, app.py start_tunnel): the tunnel's states, each logged once as it
+# changes, the hub's name's route, and Live away from home.
+RELAY_UP = re.compile(r"^relay: tunnel up through (?P<relay>\S+)$")
+RELAY_OFF = re.compile(
+    r"^relay: off(?:: (?P<why>.*?)(?: \(README, Away from home\))?"
+    r"| \((?P<service>.*)\); asking again in an hour)$"
+)
+RELAY_CONNECT_FAILED = re.compile(r"^relay: couldn't connect ")
+RELAY_CLOSED = re.compile(r"^relay: the tunnel closed")
+RELAY_ROUTE = re.compile(r"^relay: the hub's name points (?P<via>at the relay|home)$")
+RELAY_ROUTE_FAILED = re.compile(r"^relay: couldn't point the hub's name ")
+RELAY_LIVE = re.compile(r"^relay: Live away from home goes through the relay$")
+RELAY_NO_ADDRESS = re.compile(r"^relay: the relay's STUN server didn't give the home's public ")
+RELAY_NO_TURN = re.compile(r"^relay: no TURN credentials ")
 # A certificate this close to running out isn't being renewed: that's due with a third of its
 # life left (30 days of 90, 15 of the 45 Let's Encrypt plans for 2028).
 HUB_NAME_MIN_DAYS = 14
@@ -611,6 +625,84 @@ def hub_name_info(lines: list[str], now: float) -> dict | None:
         elif HUB_NAME_UNRESOLVED.match(message):
             info["dns_drops_it"] = True
     return info if seen else None
+
+
+def relay_info(lines: list[str]) -> dict | None:
+    """The web page away from home through the relay (tunnel.py) in the window: its last
+    state (``up``, ``off`` with ``why``, ``failing``), how many times the tunnel came up,
+    closed or couldn't connect, where the hub's name last pointed (``relay``/``home``) and
+    failed route updates, and Live away from home (``through the relay``, ``no public
+    address``) with its TURN refusals. None when it logged nothing."""
+    info: dict = {
+        "state": None,
+        "relay": None,
+        "why": None,
+        "ups": 0,
+        "closed": 0,
+        "connect_failures": 0,
+        "route": None,
+        "route_failures": 0,
+        "live": None,
+        "turn_failures": 0,
+    }
+    seen = False
+    for line in lines:
+        m = GATEKEEPER_LINE.match(line)
+        message = m["message"] if m else line
+        if not message.startswith("relay: "):
+            continue
+        seen = True
+        if u := RELAY_UP.match(message):
+            info.update(state="up", relay=u["relay"], why=None)
+            info["ups"] += 1
+        elif o := RELAY_OFF.match(message):
+            info.update(state="off", why=o["why"] or o["service"])
+        elif RELAY_CONNECT_FAILED.match(message):
+            info["state"] = "failing"
+            info["connect_failures"] += 1
+        elif RELAY_CLOSED.match(message):
+            info["state"] = "failing"
+            info["closed"] += 1
+        elif r := RELAY_ROUTE.match(message):
+            info["route"] = "relay" if r["via"] == "at the relay" else "home"
+        elif RELAY_ROUTE_FAILED.match(message):
+            info["route_failures"] += 1
+        elif RELAY_LIVE.match(message):
+            info["live"] = "through the relay"
+        elif RELAY_NO_ADDRESS.match(message):
+            info["live"] = "no public address"
+        elif RELAY_NO_TURN.match(message):
+            info["turn_failures"] += 1
+    return info if seen else None
+
+
+def relay_text(relay: dict) -> str:
+    """The report's *Relay* line."""
+    state = {
+        "up": f"tunnel up through {relay['relay']}",
+        "off": f"off ({relay['why']})",
+        "failing": "tunnel down, connecting again",
+    }.get(relay["state"], "no tunnel state logged")
+    extra = [
+        f"up {relay['ups']} time(s)" if relay["ups"] > 1 else "",
+        f"closed {relay['closed']} time(s)" if relay["closed"] else "",
+        f"couldn't connect {relay['connect_failures']} time(s)"
+        if relay["connect_failures"]
+        else "",
+        "the hub's name points at the relay"
+        if relay["route"] == "relay"
+        else "the hub's name points home"
+        if relay["route"] == "home"
+        else "",
+        f"{relay['route_failures']} failed route update(s)" if relay["route_failures"] else "",
+        "Live away from home goes through the relay"
+        if relay["live"] == "through the relay"
+        else "Live away from home: no public address from the relay's STUN server"
+        if relay["live"] == "no public address"
+        else "",
+        f"TURN refused {relay['turn_failures']} time(s)" if relay["turn_failures"] else "",
+    ]
+    return f"Relay: {state}" + "".join(f"; {x}" for x in extra if x)
 
 
 def own_perception_info(
@@ -1788,6 +1880,7 @@ def build(i: Inputs) -> dict:
         "own_perception": own,
         "recording": recording,
         "hub_name": hub_name,
+        "relay": relay_info(sources.get("gatekeeper", [])),
         "wrong_passwords": wrong_passwords,
         "delivery_guess": i.delivery_guess,
         "conversation_model": i.conversation_model,
@@ -1958,6 +2051,8 @@ def summary_lines(report: dict) -> list[str]:
             "the home network's DNS drops the name" if hub["dns_drops_it"] else "",
         ]
         lines.append(f"Hub name: {state}" + "".join(f"; {x}" for x in extra if x))
+    if relay := report.get("relay"):
+        lines.append(relay_text(relay))
     if wrong := report.get("wrong_passwords"):
         sources = ", ".join(f"{a} ×{n}" for a, n in sorted(wrong["addresses"].items()))
         lines.append(f"Wrong passwords on the web page: {wrong['count']} (from {sources})")
