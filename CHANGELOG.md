@@ -492,6 +492,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Live shows the door within a second or two, instead of 5–8 s.**
+  - **The cause:** go2rtc's live streams ran the whole stream through ffmpeg, only to
+    make the camera's AAC sound Opus. ffmpeg probed the video for 4–5 s before go2rtc could
+    answer: it waits for a full frame, and the low resolution has one every 4 s.
+  - **The fix:** the live streams take the video straight from the camera's stream, which
+    is already running, and only the sound through ffmpeg (`go2rtc/go2rtc.yaml`).
+  - **Measured on the rig, in Chrome, offer to first picture:** *Normal* went from 4.4 s
+    to 0.7 s, and *HD* (after the tap) from 4.0 s to 1.8 s. Over 4 runs, go2rtc answered in
+    0.3 s instead of 4.5–5.5 s. The sound starts 0.1 s after that, and the picture with the
+    camera's next full frame.
 - **Live and Talk start about 4 s sooner with Cloud Plus.**
   - **The cause:** the page sent its offer only once the browser said it had all its
     network addresses, or after 4 s. With the relay's servers, the browser can take longer

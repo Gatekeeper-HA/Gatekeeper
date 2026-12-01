@@ -845,7 +845,10 @@ go2rtc's API stays private. The browser's offer goes to Gatekeeper's page, behin
 password, which asks go2rtc for the stream. Only go2rtc's WebRTC port, 8555 (TCP and UDP),
 is published on `SERVER_IP` to carry the video and sound, and only for sessions started
 that way. The camera's audio is AAC, which WebRTC can't carry, so go2rtc's
-`<camera>_live` streams (`go2rtc/go2rtc.yaml`) make it Opus while someone watches.
+`<camera>_live` streams (`go2rtc/go2rtc.yaml`) make it Opus while someone watches. They
+take the video straight from the camera's stream and only the sound through ffmpeg, so the
+picture is up within a second or two. The rest is the camera's next full frame: the low
+resolution sends one every few seconds on many cameras.
 
 **Away from home** (Cloud Plus, with the [relay tunnel](#away-from-home) up), Live works
 too, talking back included.
