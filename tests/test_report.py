@@ -2559,3 +2559,61 @@ def test_wrong_passwords_are_counted_by_address():
         in render_text(r)
     )
     assert build(inputs())["wrong_passwords"] is None
+
+
+def test_live_page_starts_and_failures_are_counted():
+    log = own_log(
+        (NOW - 9000, "live", "live view started (low resolution; go2rtc answered in 0.3 s)"),
+        (NOW - 8000, "live", "live view started (HD; go2rtc answered in 1.8 s)"),
+        (NOW - 7000, "live", "live view started (low resolution; go2rtc answered in 0.4 s)"),
+        (NOW - 6000, "live", "live view: go2rtc didn't answer for front_door_live: timed out"),
+    )
+    r = build(inputs(log_text=log))
+    assert r["web_app"]["live"] == {
+        "started": 3,
+        "hd": 1,
+        "answer_median": 0.4,
+        "answer_max": 1.8,
+        "failed": 1,
+    }
+    assert (
+        "Live: started 3 time(s) (HD 1), go2rtc answered in 0.4 s median, 1.8 s max; "
+        "1 failed (go2rtc didn't answer)" in render_text(r)
+    )
+    # Nobody opened Live: nothing said.
+    assert "live" not in build(inputs())["web_app"]
+    assert "Live:" not in render_text(build(inputs()))
+
+
+def test_live_page_that_only_failed_is_shown():
+    log = own_log(
+        (NOW - 6000, "live", "live view: go2rtc didn't answer for front_door_live_hd: refused"),
+    )
+    r = build(inputs(log_text=log))
+    assert r["web_app"]["live"]["started"] == 0
+    assert "Live: started 0 time(s); 1 failed (go2rtc didn't answer)" in render_text(r)
+
+
+def test_live_line_reads_what_live_py_logs(caplog, monkeypatch):
+    import logging
+
+    from gatekeeper import live
+    from gatekeeper.report import LIVE_FAILED, LIVE_STARTED
+
+    view = live.LivePage("http://go2rtc:1984", "front_door_live", "front_door_live_hd")
+    monkeypatch.setattr(view, "_answer", lambda src, sdp: "v=0 answer")
+    with caplog.at_level(logging.INFO, logger=live.log.name):
+        view.offer("v=0 offer")
+        view.offer("v=0 offer", hd=True)
+    started = [LIVE_STARTED.match(r.getMessage()) for r in caplog.records]
+    assert [m["quality"] for m in started if m] == ["low resolution", "HD"]
+
+    def refuse(*args, **kwargs):
+        raise OSError("refused")
+
+    monkeypatch.undo()  # the real _answer, with go2rtc refusing
+    monkeypatch.setattr(live.urllib.request, "urlopen", refuse)
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger=live.log.name), pytest.raises(ValueError):
+        view.offer("v=0 offer")
+    assert any(LIVE_FAILED.match(r.getMessage()) for r in caplog.records)

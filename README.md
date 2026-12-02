@@ -723,7 +723,9 @@ The page is published on `SERVER_IP` only, not on `localhost`. Leave Tailscale F
 it would put the page on the public internet. The app's address is then
 `https://<server name>.<tailnet name>.ts.net/`.
 
-The daily report counts how often the app was opened from the home screen.
+The daily report counts how often the app was opened from the home screen, and its *Live*
+line how often Live started (HD apart), how long go2rtc took to answer, and any starts that
+failed.
 
 ### Hub name
 

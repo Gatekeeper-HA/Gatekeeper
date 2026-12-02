@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
+  go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
+  `live view started` lines. Nothing on days nobody opened Live.
 - **Daily report: camera outages shorter than an hour.** Own perception's `stream ended;
   reconnecting` warnings less than 2 minutes apart make a stretch; one of 10 minutes or more
   is an outage (`own_perception.outages`, *stream down N min (from … to …)*), and

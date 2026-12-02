@@ -142,6 +142,12 @@ FACES_PURGED = re.compile(r"web: purged every face")
 FACES_CAPTURE = re.compile(r"capturing faces at the door for ")
 # web.py: the installed app opened from the phone's home screen (its start page).
 OPENED_FROM_APP = "web: opened from the home screen"
+# live.py: the Live page started (with how long go2rtc took to answer), or go2rtc didn't answer.
+LIVE_STARTED = re.compile(
+    r"^live view started \((?P<quality>HD|low resolution); "
+    r"go2rtc answered in (?P<seconds>[\d.]+) s\)"
+)
+LIVE_FAILED = re.compile(r"^live view: go2rtc didn't answer for ")
 # The settings page (settings_page.py, #154): a save or a forget restarts Gatekeeper on
 # purpose (health.restart_when_idle), and app.py says at startup what came from the page.
 SETTINGS_SAVED = re.compile(r"web: settings saved \((?P<changed>[^)]*)\); restarting")
@@ -595,6 +601,31 @@ def wrong_password_info(lines: list[str]) -> dict | None:
     if not addresses:
         return None
     return {"count": sum(addresses.values()), "addresses": addresses}
+
+
+def live_info(lines: list[str]) -> dict | None:
+    """The Live page in the window (live.py): how many times it started (HD apart), how
+    long go2rtc took to answer (median and max), and how many starts failed. None when
+    nobody opened it."""
+    seconds: list[float] = []
+    hd = failed = 0
+    for line in lines:
+        m = GATEKEEPER_LINE.match(line)
+        message = m["message"] if m else line
+        if started := LIVE_STARTED.match(message):
+            seconds.append(float(started["seconds"]))
+            hd += started["quality"] == "HD"
+        elif LIVE_FAILED.match(message):
+            failed += 1
+    if not seconds and not failed:
+        return None
+    return {
+        "started": len(seconds),
+        "hd": hd,
+        "answer_median": round(percentile(seconds, 0.5), 2) if seconds else None,
+        "answer_max": round(max(seconds), 2) if seconds else None,
+        "failed": failed,
+    }
 
 
 def hub_name_info(lines: list[str], now: float) -> dict | None:
@@ -1878,6 +1909,7 @@ def build(i: Inputs) -> dict:
         "host_memory": i.memory,
         "web_app": {
             "opened": sum(OPENED_FROM_APP in line for line in sources.get("gatekeeper", [])),
+            **({"live": live} if (live := live_info(sources.get("gatekeeper", []))) else {}),
             **({"settings_page": settings_page} if settings_page else {}),
         },
         "checks": checks,
@@ -2361,6 +2393,18 @@ def summary_lines(report: dict) -> list[str]:
     lines.append("Recording audio: " + audio)
     if opened := (report.get("web_app") or {}).get("opened"):
         lines.append(f"Web app: opened from the home screen {opened} time(s)")
+    if live := (report.get("web_app") or {}).get("live"):
+        text = f"Live: started {live['started']} time(s)"
+        if live["hd"]:
+            text += f" (HD {live['hd']})"
+        if live["started"]:
+            text += (
+                f", go2rtc answered in {live['answer_median']:.1f} s median, "
+                f"{live['answer_max']:.1f} s max"
+            )
+        if live["failed"]:
+            text += f"; {live['failed']} failed (go2rtc didn't answer)"
+        lines.append(text)
     if page := (report.get("web_app") or {}).get("settings_page"):
         done = []
         if page["saved"]:
