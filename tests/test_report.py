@@ -2419,6 +2419,70 @@ def test_threat_signs_are_counted():
     }
 
 
+def test_the_relay_tunnel_route_and_live_are_reported():
+    log = own_log(
+        (NOW - 9000, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 8999, "tunnel", "relay: the hub's name points at the relay"),
+        (NOW - 8000, "tunnel", "relay: Live away from home goes through the relay"),
+        (NOW - 7000, "tunnel", "relay: the tunnel closed; connecting again"),
+        (NOW - 6999, "tunnel", "relay: the hub's name points home"),
+        (NOW - 6990, "tunnel", "relay: couldn't connect (timed out); trying again"),
+        (NOW - 6900, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 6899, "tunnel", "relay: the hub's name points at the relay"),
+        (NOW - 5000, "tunnel", "relay: no TURN credentials for Live away from home (403)"),
+    )
+    r = build(inputs(log_text=log))
+    assert r["relay"] == {
+        "state": "up",
+        "relay": "relay.gatekeeperhome.net",
+        "why": None,
+        "ups": 2,
+        "closed": 1,
+        "connect_failures": 1,
+        "route": "relay",
+        "route_failures": 0,
+        "live": "through the relay",
+        "turn_failures": 1,
+    }
+    assert (
+        "Relay: tunnel up through relay.gatekeeperhome.net; up 2 time(s); closed 1 time(s); "
+        "couldn't connect 1 time(s); the hub's name points at the relay; Live away from home "
+        "goes through the relay; TURN refused 1 time(s)"
+    ) in render_text(r)
+    assert build(inputs())["relay"] is None
+
+
+def test_the_relay_says_why_it_is_off():
+    short = own_log(
+        (
+            NOW - 9000,
+            "app",
+            "relay: off: the web page's password is shorter than 12 characters, and through "
+            "the relay the page faces the internet (README, Away from home)",
+        ),
+    )
+    r = build(inputs(log_text=short))
+    assert r["relay"]["state"] == "off"
+    assert (
+        "Relay: off (the web page's password is shorter than 12 characters, and through the "
+        "relay the page faces the internet)"
+    ) in render_text(r)
+    no_plus = own_log(
+        (
+            NOW - 9000,
+            "tunnel",
+            "relay: off (the name service refused: no Cloud Plus); asking again in an hour",
+        ),
+        (NOW - 8999, "tunnel", "relay: the hub's name points home"),
+    )
+    r = build(inputs(log_text=no_plus))
+    assert r["relay"]["why"] == "the name service refused: no Cloud Plus"
+    assert (
+        "Relay: off (the name service refused: no Cloud Plus); the hub's name points home"
+        in render_text(r)
+    )
+
+
 def test_wrong_passwords_are_counted_by_address():
     log = own_log(
         (NOW - 9000, "logins", "web: a wrong password from 192.168.1.31 (1 in 15 min)"),

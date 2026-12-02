@@ -43,6 +43,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - a phone reaches the login page by the hub's name, over IPv6;
     - its wrong passwords count against its own address;
     - six renewals in a row go unnoticed.
+- **Daily report: the relay** (#228). A *Relay* line (`relay` in the JSON) from the
+  tunnel's `relay: …` log lines: up through the relay, or off and why (no Cloud Plus, a
+  short password, `RELAY=0` logs nothing); how often it came up, closed or couldn't connect;
+  where the hub's name points; and whether Live away from home goes through the relay, with
+  TURN refusals.
 - **Daily report: arrivals own perception saw elsewhere say where.** Each of Frigate's porch
   arrivals that own perception's tracks saw only outside the trigger zones
   (`own_perception.elsewhere_near`) gives Frigate's event length, the zones its tracks saw,
