@@ -845,7 +845,10 @@ go2rtc's API stays private. The browser's offer goes to Gatekeeper's page, behin
 password, which asks go2rtc for the stream. Only go2rtc's WebRTC port, 8555 (TCP and UDP),
 is published on `SERVER_IP` to carry the video and sound, and only for sessions started
 that way. The camera's audio is AAC, which WebRTC can't carry, so go2rtc's
-`<camera>_live` streams (`go2rtc/go2rtc.yaml`) make it Opus while someone watches.
+`<camera>_live` streams (`go2rtc/go2rtc.yaml`) make it Opus while someone watches. They
+take the video straight from the camera's stream and only the sound through ffmpeg, so the
+picture is up within a second or two. The rest is the camera's next full frame: the low
+resolution sends one every few seconds on many cameras.
 
 **Away from home** (Cloud Plus, with the [relay tunnel](#away-from-home) up), Live works
 too, talking back included.
@@ -868,7 +871,10 @@ who it is and can talk to them at once (the login is remembered).
 (go2rtc's talk stream, the one Gatekeeper speaks through). The moment you start,
 Gatekeeper steps out: the conversation it's having at the door ends at once, and it greets
 nobody while you talk (a visitor arriving is still notified). The page renews that every
-10 s while you talk; if it closes, Gatekeeper is back 30 s later.
+10 s while you talk; if it closes, Gatekeeper is back 30 s later. Connecting the microphone
+takes about a second: the page says so, and tapping *Cancel* stops it. The camera plays your
+voice a moment after you speak, from its own buffer: about 2.4 s on a Reolink doorbell, the
+same as for Gatekeeper's voice. So leave a pause for the answer, as on a walkie-talkie.
 
 Browsers give the microphone only to an HTTPS page, so talking back needs `WEB_TLS=1`.
 The page is then at `https://<SERVER_IP>:8098/` (an old `http://` link is sent there). It

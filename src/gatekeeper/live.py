@@ -5,8 +5,10 @@ web page's password, with the page's token), which hands it to go2rtc's API and 
 its answer, so go2rtc's API stays unpublished. Only go2rtc's WebRTC port carries the
 video and sound to the browser, on the home network.
 
-The camera's own audio is AAC, which WebRTC can't carry: the live streams in go2rtc copy
-the video and make the audio Opus (``ffmpeg:<camera>_sub#video=copy#audio=opus``). The
+The camera's own audio is AAC, which WebRTC can't carry: the live streams in go2rtc take
+the video straight from the camera's stream and only the audio through ffmpeg, as Opus
+(``ffmpeg:<camera>_sub#audio=opus``, listed first), so they usually start in well under a
+second; go2rtc answers once ffmpeg is up. The
 low-resolution stream is the default: it plays everywhere and is light on a phone; "HD" is
 the full-resolution one.
 
@@ -94,7 +96,7 @@ class LivePage:
         hd_stream: str,
         talk_stream: str | None = None,
         owner=None,
-        timeout: float = 20.0,  # go2rtc starts the stream first: usually about 5 s
+        timeout: float = 20.0,  # go2rtc starts the stream's ffmpeg first: usually < 1 s
         emergency: list[tuple[str, str]] | None = None,
     ) -> None:
         self.go2rtc_api = go2rtc_api.rstrip("/")

@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   is an outage (`own_perception.outages`, *stream down N min (from … to …)*), and
   `camera_watched` fails on it when own perception starts the visits. The hourly blind
   hours missed an outage shorter than a stats hour (#216).
+- **Daily report: each deploy names the pull requests it took.** Several merges a minute or
+  two apart go live in one deploy, which was named only after its last commit: an image bump
+  riding along was invisible. `deploy.sh` now records `prs` (oldest first) and the *Deploys*
+  line lists them, e.g. `77b6dfb deployed (#207, #179)` (#214).
 - **Live away from home, through the relay's TURN server** (Cloud Plus; README, *Live*).
   - While the relay tunnel is up, the Live page gives the browser the relay's STUN and TURN
     servers, with credentials from the name service (`POST /v1/hubs/<id>/turn`). The hub
@@ -497,6 +501,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Live shows the door within a second or two, instead of 5–8 s.**
+  - **The cause:** go2rtc's live streams ran the whole stream through ffmpeg, only to
+    make the camera's AAC sound Opus. ffmpeg probed the video for 4–5 s before go2rtc could
+    answer: it waits for a full frame, and the low resolution has one every 4 s.
+  - **The fix:** the live streams take the video straight from the camera's stream, which
+    is already running, and only the sound through ffmpeg (`go2rtc/go2rtc.yaml`).
+  - **Measured on the rig, in Chrome, offer to first picture:** *Normal* went from 4.4 s
+    to 0.7 s, and *HD* (after the tap) from 4.0 s to 1.8 s. Over 4 runs, go2rtc answered in
+    0.3 s instead of 4.5–5.5 s. The sound starts 0.1 s after that, and the picture with the
+    camera's next full frame.
+  - **Then the sound's source first:** go2rtc sets up a stream's sources in order and plays
+    them only once all are set up, and its own RTSP server drops a connection that sends
+    nothing for 5 s. With the video first, it waited set up while ffmpeg started; an ffmpeg
+    slow to start (a busy hub had paged it out: 8 s once on the rig) got it dropped and
+    reconnected. Listed first, ffmpeg is up before the video is set up. On the rig, with
+    ffmpeg held back 6 s on purpose: every start dropped the video before, none after.
+- **Live and Talk start about 4 s sooner with Cloud Plus.**
+  - **The cause:** the page sent its offer only once the browser said it had all its
+    network addresses, or after 4 s. With the relay's servers, the browser can take longer
+    than that (a network that never answers the relay), though the relay's own address is
+    in after about 0.15 s.
+  - **The fix:** the page sends the offer 0.25 s after the relay's address arrives. That
+    address reaches the hub from anywhere, and the home network's own addresses come first.
+  - **Measured on the rig:** from tapping *Talk* to *Talking*, 4.8 s down to 1.2 s through
+    the relay, and 0.9 s at home. Live's start went from 9.5 s to 5.5 s; most of the rest
+    is go2rtc starting the stream's sound conversion.
+- **Talking back from the Live page reaches the doorbell's speaker** (#107 never did).
+  - **The cause:** the page sent the microphone as `sendonly`, and go2rtc takes a
+    connection that only sends as a new source for the talk stream, so the sound never went
+    to the camera. go2rtc's stream showed the browser's audio arriving and the camera's
+    backchannel never opened.
+  - **The fix:** `sendrecv`, as Gatekeeper's own voice uses. go2rtc then opens the
+    backchannel, picks the camera's codec (PCMU) and passes the sound on, through the relay
+    too.
+- **The Live page says what Talk is doing, and a second tap cancels cleanly.**
+  - **Before:** after a tap on *Talk* the page showed nothing until the microphone was
+    connected, which can take 10 s through the relay. A second tap then cancelled it
+    silently, with a script error. After *Stop talking*, the page still said "Talking".
+  - **Now:** it says *Starting the microphone...*, then *Connecting the microphone...*, with
+    the button reading *Cancel*. *Talking* appears only once the sound is connected, and the
+    line goes back to the video's state afterwards.
+  - **The video too:** tapping *HD* while *Normal* was still connecting could apply the old
+    answer to the new connection. Each start now replaces the one before, and a late answer
+    is dropped.
 - **Live waits up to 20 s for go2rtc's answer, not 10.** go2rtc starts the stream before it
   answers. That usually takes about 5 s, but once took over 10, and the page said the
   camera's stream wasn't available. The log now says how long go2rtc took.
