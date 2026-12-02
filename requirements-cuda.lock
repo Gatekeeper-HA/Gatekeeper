@@ -1,5 +1,5 @@
 # CUDA libraries for the GPU image (Dockerfile VARIANT=cuda), Python 3.13, linux x86_64.
-# Made by scripts/lock.sh: releases from before 2026-11-18T17:09:48Z (7-day cooldown).
+# Made by scripts/lock.sh: releases from before 2026-11-25T04:33:18Z (7-day cooldown).
 # Don't edit by hand; change requirements-cuda.in, then run scripts/lock.sh.
 flatbuffers==25.12.19     # via onnxruntime-gpu, -c requirements.lock
 numpy==2.5.5              # via onnxruntime-gpu, -c requirements.lock
@@ -11,5 +11,5 @@ nvidia-cufft-cu12==11.4.1.4  # via -r requirements-cuda.in
 nvidia-curand-cu12==10.3.10.19  # via -r requirements-cuda.in
 nvidia-nvjitlink-cu12==12.9.86  # via nvidia-cufft-cu12
 onnxruntime-gpu==1.26.0   # via -r requirements-cuda.in
-packaging==26.3           # via onnxruntime-gpu, -c requirements.lock
+packaging==26.4           # via onnxruntime-gpu, -c requirements.lock
 protobuf==7.36.2          # via onnxruntime-gpu, -c requirements.lock
