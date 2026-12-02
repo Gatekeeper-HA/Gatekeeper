@@ -24,12 +24,15 @@ streams:
   # and the camera's AAC audio as Opus (WebRTC can't carry AAC). Only the sound goes
   # through ffmpeg: started on the whole stream, it probed the video for ~5 s before
   # go2rtc could answer. Started only while someone watches.
+  # The sound comes first: go2rtc sets up its sources in this order and plays them only
+  # once all are set up, and its RTSP server drops a connection idle for 5 s. With the
+  # video first, an ffmpeg slow to start (paged out on a busy hub) got the video dropped.
   front_door_live:
-    - rtsp://127.0.0.1:8554/front_door_sub
     - ffmpeg:front_door_sub#audio=opus
+    - rtsp://127.0.0.1:8554/front_door_sub
   front_door_live_hd:
-    - rtsp://127.0.0.1:8554/front_door
     - ffmpeg:front_door#audio=opus
+    - rtsp://127.0.0.1:8554/front_door
 
   # Talkback stream — backchannel=1 enables the RTSP backchannel to the camera speaker
   front_door_talk: rtsp://${CAMERA_USER}:${CAMERA_PASS}@${CAMERA_IP}:554/h264Preview_01_main#backchannel=1
