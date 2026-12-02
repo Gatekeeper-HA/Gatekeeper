@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
+  go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
+  `live view started` lines. Nothing on days nobody opened Live.
 - **Live away from home, through the relay's TURN server** (Cloud Plus; README, *Live*).
   - While the relay tunnel is up, the Live page gives the browser the relay's STUN and TURN
     servers, with credentials from the name service (`POST /v1/hubs/<id>/turn`). The hub
