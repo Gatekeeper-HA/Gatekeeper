@@ -1332,11 +1332,18 @@ everything from `requirements.lock` (and the GPU image `requirements-cuda.lock` 
 ### Keeping dependencies current
 
 Everything Gatekeeper is built from moves to its newest release once that release is **at
-least 7 days old**. A broken or malicious release usually comes to light within days. Each
-move arrives as a pull request; merging it deploys to the rig.
+least 7 days old**, and to a **new major version once that major is 30 days old**. A broken
+or malicious release usually comes to light within days, and a new major is where breaking
+changes go. Each move arrives as a pull request; merging it deploys to the rig.
 
 - **The image's Python packages:** every Monday, `.github/workflows/deps.yml` runs
   `scripts/lock.sh --upgrade` and opens one pull request listing what moved.
+  - A package whose next major isn't 30 days old yet keeps its major. It still gets the
+    major's newer releases, and the lock and the pull request name it (*held back:
+    smart-open<10*).
+  - A major is a version's first number, or the second in a 0.x one (0.13 to 0.14 may
+    break anything). Calendar versions (2026.11.20) have none.
+  - Dependabot holds majors back for its pip files only; it can't for Actions or images.
 - **Everything else, through Dependabot** (`.github/dependabot.yml`):
   - **GitHub Actions.**
   - **The Dockerfiles' base images.** Python moves only within 3.13 there: a new Python

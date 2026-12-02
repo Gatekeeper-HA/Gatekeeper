@@ -390,6 +390,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     someone the camera hasn't caught going inside.
 
 ### Changed
+- **A new major version waits 30 days** before the image takes it (`scripts/lock.sh`), as
+  for Dependabot's pip files. A package whose next major is newer keeps its major and gets
+  that major's newer releases; the lock and the weekly pull request name it (*held back:
+  smart-open<10*). A major already in use stays. The weekly pull request had taken
+  smart-open 10 eleven days after its release.
 - **Dependencies stay current**, each at its newest release once it's 7 days old (README,
   *Keeping dependencies current*):
   - every Monday, a pull request with the image's Python packages (`deps.yml`, which needs a
