@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
   go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
   `live view started` lines. Nothing on days nobody opened Live.
+- **Daily report: each deploy names the pull requests it took.** Several merges a minute or
+  two apart go live in one deploy, which was named only after its last commit: an image bump
+  riding along was invisible. `deploy.sh` now records `prs` (oldest first) and the *Deploys*
+  line lists them, e.g. `77b6dfb deployed (#207, #179)` (#214).
 - **Live away from home, through the relay's TURN server** (Cloud Plus; README, *Live*).
   - While the relay tunnel is up, the Live page gives the browser the relay's STUN and TURN
     servers, with credentials from the name service (`POST /v1/hubs/<id>/turn`). The hub
@@ -505,6 +509,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     to 0.7 s, and *HD* (after the tap) from 4.0 s to 1.8 s. Over 4 runs, go2rtc answered in
     0.3 s instead of 4.5–5.5 s. The sound starts 0.1 s after that, and the picture with the
     camera's next full frame.
+  - **Then the sound's source first:** go2rtc sets up a stream's sources in order and plays
+    them only once all are set up, and its own RTSP server drops a connection that sends
+    nothing for 5 s. With the video first, it waited set up while ffmpeg started; an ffmpeg
+    slow to start (a busy hub had paged it out: 8 s once on the rig) got it dropped and
+    reconnected. Listed first, ffmpeg is up before the video is set up. On the rig, with
+    ffmpeg held back 6 s on purpose: every start dropped the video before, none after.
 - **Live and Talk start about 4 s sooner with Cloud Plus.**
   - **The cause:** the page sent its offer only once the browser said it had all its
     network addresses, or after 4 s. With the relay's servers, the browser can take longer
