@@ -2006,9 +2006,10 @@ def test_the_knock_listeners_checks_show_it_listening():
         "checks": 37,
         "top_score": 0.31,
         "top_at": top_at,
+        "checked_to": top_at,
         "top_before_window": False,
     }
-    expected = "Knocks heard (shadow): 0; 37 sound(s) checked, top score 0.31"
+    expected = f"Knocks heard (shadow): 0; 37 sound(s) checked to {top_at}, top score 0.31"
     expected += f" in the hour to {top_at}"
     assert expected + "\n" in render_text(r) + "\n"
 
@@ -2032,6 +2033,24 @@ def test_a_top_score_from_the_hour_that_began_before_the_window_says_so():
     assert "began before" not in render_text(r)
 
 
+def test_the_knock_line_says_when_its_checks_stop():
+    # The window's last stats line is 40 minutes before the report: a knock heard after it
+    # isn't in the count or the top score, and the line says where the checks stop (#218).
+    log = "### gatekeeper\n" + "".join(
+        knock_stats_line(NOW - ago, n, top)
+        for ago, n, top in ((6000, 90, "0.26"), (2400, 80, "0.12"))
+    )
+    knocks = [{"at": NOW - 900, "score": 0.91, "on_camera": False, "in_visit": False}]
+    r = build(inputs(knocks=knocks, knock_listener="on", log_text=log))
+    to = report.local(report.log_time(stamp(NOW - 2400)[:19]))
+    assert r["knocks"]["checked_to"] == to and r["knocks"]["top_score"] == 0.26
+    text = render_text(r)
+    assert f"0.91 (nobody on camera); 170 sound(s) checked to {to}, top score 0.26" in text
+    # No stats line: nothing to say.
+    r = build(inputs(knocks=knocks, knock_listener="on"))
+    assert r["knocks"]["checked_to"] is None and "no checks logged" in render_text(r)
+
+
 def test_a_quiet_knock_listener_has_no_top_score_time():
     log = (
         "### gatekeeper\n2026-10-28 10:00:00,000 INFO     gatekeeper.knock [-] knock listener "
@@ -2039,7 +2058,8 @@ def test_a_quiet_knock_listener_has_no_top_score_time():
     )
     r = build(inputs(knocks=[], log_text=log))
     assert r["knocks"]["top_score"] == 0.0 and r["knocks"]["top_at"] is None
-    assert "0 sound(s) checked, top score 0.00\n" in render_text(r) + "\n"
+    to = r["knocks"]["checked_to"]
+    assert f"0 sound(s) checked to {to}, top score 0.00\n" in render_text(r) + "\n"
     assert "in the hour to" not in render_text(r)
 
 
