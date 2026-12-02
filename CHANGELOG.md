@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Daily report: camera outages shorter than an hour.** Own perception's `stream ended;
+  reconnecting` warnings less than 2 minutes apart make a stretch; one of 10 minutes or more
+  is an outage (`own_perception.outages`, *stream down N min (from … to …)*), and
+  `camera_watched` fails on it when own perception starts the visits. The hourly blind
+  hours missed an outage shorter than a stats hour (#216).
 - **Daily report: each deploy names the pull requests it took.** Several merges a minute or
   two apart go live in one deploy, which was named only after its last commit: an image bump
   riding along was invisible. `deploy.sh` now records `prs` (oldest first) and the *Deploys*
