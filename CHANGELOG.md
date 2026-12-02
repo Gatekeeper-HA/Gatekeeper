@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Daily report: each deploy names the pull requests it took.** Several merges a minute or
+  two apart go live in one deploy, which was named only after its last commit: an image bump
+  riding along was invisible. `deploy.sh` now records `prs` (oldest first) and the *Deploys*
+  line lists them, e.g. `77b6dfb deployed (#207, #179)` (#214).
 - **Live away from home, through the relay's TURN server** (Cloud Plus; README, *Live*).
   - While the relay tunnel is up, the Live page gives the browser the relay's STUN and TURN
     servers, with credentials from the name service (`POST /v1/hubs/<id>/turn`). The hub
