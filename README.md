@@ -1029,10 +1029,12 @@ car. On the rig's test, 4 of 4 sets of knocks were heard (scores 0.59–0.92), a
 else in the 15 minutes around them scored over 0.05. The classifier needs an NVIDIA GPU
 ([GPU](#gpu-nvidia)): about 0.1 s a check there, against about 12 s on a CPU core.
 Each hour Gatekeeper logs how many sounds it checked and the top score; the daily report
-adds them up (*Knocks heard (shadow): 0; 37 sound(s) checked, top score 0.04*), so a quiet
-day reads apart from a listener that isn't hearing anything. The hours run from when
+adds them up (*Knocks heard (shadow): 0; 37 sound(s) checked to Mon 18:17, top score 0.04*), so
+a quiet day reads apart from a listener that isn't hearing anything. The hours run from when
 Gatekeeper started, so the window's first one can begin before the report's window; when the
-top score comes from that hour, the line says so.
+top score comes from that hour, the line says so. The window's last hour can end up to an hour
+before the report runs: sounds after the time the line gives are counted the next day, so a
+knock heard then can score above the top score.
 
 ## Delivery guess (shadow)
 
@@ -1267,7 +1269,8 @@ from cron, as a user in the `docker` group:
   - recordings had audio;
   - Frigate got camera frames and detected in time;
   - with own perception starting the visits, no hour went by with the camera blind (its
-    stream under 1 fps for a whole stats hour): nobody at the door could have been seen;
+    stream under 1 fps for a whole stats hour), and its stream wasn't down for 10 minutes
+    or more at a stretch (its reconnect warnings): nobody at the door could have been seen;
   - Whisper ran on the device it should and answered fast enough;
   - every deploy went through.
 

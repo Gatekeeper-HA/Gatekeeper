@@ -9,6 +9,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
   go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
   `live view started` lines. Nothing on days nobody opened Live.
+- **Daily report: camera outages shorter than an hour.** Own perception's `stream ended;
+  reconnecting` warnings less than 2 minutes apart make a stretch; one of 10 minutes or more
+  is an outage (`own_perception.outages`, *stream down N min (from … to …)*), and
+  `camera_watched` fails on it when own perception starts the visits. The hourly blind
+  hours missed an outage shorter than a stats hour (#216).
 - **Daily report: each deploy names the pull requests it took.** Several merges a minute or
   two apart go live in one deploy, which was named only after its last commit: an image bump
   riding along was invisible. `deploy.sh` now records `prs` (oldest first) and the *Deploys*
@@ -46,6 +51,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - a phone reaches the login page by the hub's name, over IPv6;
     - its wrong passwords count against its own address;
     - six renewals in a row go unnoticed.
+- **Daily report: the relay** (#228). A *Relay* line (`relay` in the JSON) from the
+  tunnel's `relay: …` log lines: up through the relay, or off and why (no Cloud Plus, a
+  short password, `RELAY=0` logs nothing); how often it came up, closed or couldn't connect;
+  where the hub's name points; and whether Live away from home goes through the relay, with
+  TURN refusals.
 - **Daily report: arrivals own perception saw elsewhere say where.** Each of Frigate's porch
   arrivals that own perception's tracks saw only outside the trigger zones
   (`own_perception.elsewhere_near`) gives Frigate's event length, the zones its tracks saw,
@@ -555,6 +565,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   sounds from before the window, such as the previous report's last knock. When the top
   score's hour began before the window, the *Knocks heard* line adds *, which began before
   this report's window* (`knocks.top_before_window`).
+- **Daily report: the knock line says when its checks stop** (#218). The window's last
+  knock stats line can be up to an hour before the report runs, and sounds after it are in
+  neither the count nor the top score, so a knock heard then could score above the line's
+  *top score*. The line now says *N sound(s) checked to <time>* (`knocks.checked_to`).
 - **The delivery guess sees visitors who rang or knocked.** A visit started by the doorbell
   button or a knock while the person was on camera is on their own track, but the guess
   skipped every visit not started by a person's dwell, so visitors who rang (the likeliest

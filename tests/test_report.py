@@ -2006,9 +2006,10 @@ def test_the_knock_listeners_checks_show_it_listening():
         "checks": 37,
         "top_score": 0.31,
         "top_at": top_at,
+        "checked_to": top_at,
         "top_before_window": False,
     }
-    expected = "Knocks heard (shadow): 0; 37 sound(s) checked, top score 0.31"
+    expected = f"Knocks heard (shadow): 0; 37 sound(s) checked to {top_at}, top score 0.31"
     expected += f" in the hour to {top_at}"
     assert expected + "\n" in render_text(r) + "\n"
 
@@ -2032,6 +2033,24 @@ def test_a_top_score_from_the_hour_that_began_before_the_window_says_so():
     assert "began before" not in render_text(r)
 
 
+def test_the_knock_line_says_when_its_checks_stop():
+    # The window's last stats line is 40 minutes before the report: a knock heard after it
+    # isn't in the count or the top score, and the line says where the checks stop (#218).
+    log = "### gatekeeper\n" + "".join(
+        knock_stats_line(NOW - ago, n, top)
+        for ago, n, top in ((6000, 90, "0.26"), (2400, 80, "0.12"))
+    )
+    knocks = [{"at": NOW - 900, "score": 0.91, "on_camera": False, "in_visit": False}]
+    r = build(inputs(knocks=knocks, knock_listener="on", log_text=log))
+    to = report.local(report.log_time(stamp(NOW - 2400)[:19]))
+    assert r["knocks"]["checked_to"] == to and r["knocks"]["top_score"] == 0.26
+    text = render_text(r)
+    assert f"0.91 (nobody on camera); 170 sound(s) checked to {to}, top score 0.26" in text
+    # No stats line: nothing to say.
+    r = build(inputs(knocks=knocks, knock_listener="on"))
+    assert r["knocks"]["checked_to"] is None and "no checks logged" in render_text(r)
+
+
 def test_a_quiet_knock_listener_has_no_top_score_time():
     log = (
         "### gatekeeper\n2026-10-28 10:00:00,000 INFO     gatekeeper.knock [-] knock listener "
@@ -2039,7 +2058,8 @@ def test_a_quiet_knock_listener_has_no_top_score_time():
     )
     r = build(inputs(knocks=[], log_text=log))
     assert r["knocks"]["top_score"] == 0.0 and r["knocks"]["top_at"] is None
-    assert "0 sound(s) checked, top score 0.00\n" in render_text(r) + "\n"
+    to = r["knocks"]["checked_to"]
+    assert f"0 sound(s) checked to {to}, top score 0.00\n" in render_text(r) + "\n"
     assert "in the hour to" not in render_text(r)
 
 
@@ -2350,6 +2370,66 @@ def test_hours_with_the_camera_down_fail_a_check_when_own_perception_starts_the_
     assert [c["ok"] for c in healthy["checks"] if c["name"] == "camera_watched"] == [True]
 
 
+def stream_ended(ts):
+    return (ts, "own_perception", "own perception: stream ended; reconnecting in 30 s")
+
+
+def test_an_outage_shorter_than_a_stats_hour_fails_camera_watched():
+    # The stream was down for ~36 min inside one stats hour, which still averaged over
+    # 1 fps: only own perception's reconnect lines, ~30 s apart, show how long.
+    start = NOW - 2 * 3600
+    down = [stream_ended(start + 32 * i) for i in range(68)]  # 35.7 min
+    blip = [stream_ended(NOW - 1800)]  # one dropout, reconnected at once
+    reboot = [stream_ended(NOW - 1200 + 30 * i) for i in range(10)]  # 4.5 min
+    on = (NOW - 5 * 3600, "app", "own perception on (visits): go2rtc:8554/front_door_sub")
+    hour = own_stats(start + 3600, 7000)  # ~1.9 fps over the hour: not blind
+    log = own_log(on, *down, hour, *blip, *reboot, own_stats(NOW - 60, 18000))
+    r = build(
+        inputs(arrivals=[], log_text=log, trigger_zones=("porch",), perception="own", visits=[])
+    )
+    own = r["own_perception"]
+    assert own["blind"] == []
+    assert own["outages"] == [
+        {"from": report.local(start), "to": report.local(start + 32 * 67), "minutes": 36}
+    ]
+    text = f"36 min ({report.local(start)} to {report.local(start + 32 * 67).split()[-1]})"
+    assert failing(r)["camera_watched"] == (
+        f"the camera's stream was down for {text}: nobody at the door could be seen"
+    )
+    assert f"; stream down {text}" in render_text(r)
+    # In shadow mode (Frigate starts the visits) it's shown, not failed.
+    shadow = build(
+        inputs(
+            arrivals=[],
+            log_text=log.replace("(visits)", "(shadow)"),
+            trigger_zones=("porch",),
+            own_perception="shadow",
+            visits=[],
+        )
+    )
+    assert shadow["own_perception"]["outages"] == own["outages"]
+    assert "camera_watched" not in failing(shadow)
+    # Without the long stretch, a blip and a short reboot stay green.
+    short = build(
+        inputs(
+            arrivals=[],
+            log_text=own_log(on, hour, *blip, *reboot, own_stats(NOW - 60, 18000)),
+            trigger_zones=("porch",),
+            perception="own",
+            visits=[],
+        )
+    )
+    assert short["own_perception"]["outages"] == []
+    assert "camera_watched" not in failing(short)
+
+
+def test_an_outage_across_midnight_names_both_days():
+    same_day = [{"from": "Mon 09:00", "to": "Mon 09:36", "minutes": 36}]
+    assert report.outages_text(same_day) == "36 min (Mon 09:00 to 09:36)"
+    other_day = [{"from": "Fri 23:50", "to": "Sat 00:10", "minutes": 20}]
+    assert report.outages_text(other_day) == "20 min (Fri 23:50 to Sat 00:10)"
+
+
 def test_own_perceptions_arrivals_count_from_the_switch():
     # Frigate started the visits until a restart in the evening; own perception's tracks
     # before then were shadow tracks, not arrivals it had to greet.
@@ -2397,6 +2477,70 @@ def test_threat_signs_are_counted():
         "acted": 1,
         "at": ["Tue 14:05", "Tue 14:05"],
     }
+
+
+def test_the_relay_tunnel_route_and_live_are_reported():
+    log = own_log(
+        (NOW - 9000, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 8999, "tunnel", "relay: the hub's name points at the relay"),
+        (NOW - 8000, "tunnel", "relay: Live away from home goes through the relay"),
+        (NOW - 7000, "tunnel", "relay: the tunnel closed; connecting again"),
+        (NOW - 6999, "tunnel", "relay: the hub's name points home"),
+        (NOW - 6990, "tunnel", "relay: couldn't connect (timed out); trying again"),
+        (NOW - 6900, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 6899, "tunnel", "relay: the hub's name points at the relay"),
+        (NOW - 5000, "tunnel", "relay: no TURN credentials for Live away from home (403)"),
+    )
+    r = build(inputs(log_text=log))
+    assert r["relay"] == {
+        "state": "up",
+        "relay": "relay.gatekeeperhome.net",
+        "why": None,
+        "ups": 2,
+        "closed": 1,
+        "connect_failures": 1,
+        "route": "relay",
+        "route_failures": 0,
+        "live": "through the relay",
+        "turn_failures": 1,
+    }
+    assert (
+        "Relay: tunnel up through relay.gatekeeperhome.net; up 2 time(s); closed 1 time(s); "
+        "couldn't connect 1 time(s); the hub's name points at the relay; Live away from home "
+        "goes through the relay; TURN refused 1 time(s)"
+    ) in render_text(r)
+    assert build(inputs())["relay"] is None
+
+
+def test_the_relay_says_why_it_is_off():
+    short = own_log(
+        (
+            NOW - 9000,
+            "app",
+            "relay: off: the web page's password is shorter than 12 characters, and through "
+            "the relay the page faces the internet (README, Away from home)",
+        ),
+    )
+    r = build(inputs(log_text=short))
+    assert r["relay"]["state"] == "off"
+    assert (
+        "Relay: off (the web page's password is shorter than 12 characters, and through the "
+        "relay the page faces the internet)"
+    ) in render_text(r)
+    no_plus = own_log(
+        (
+            NOW - 9000,
+            "tunnel",
+            "relay: off (the name service refused: no Cloud Plus); asking again in an hour",
+        ),
+        (NOW - 8999, "tunnel", "relay: the hub's name points home"),
+    )
+    r = build(inputs(log_text=no_plus))
+    assert r["relay"]["why"] == "the name service refused: no Cloud Plus"
+    assert (
+        "Relay: off (the name service refused: no Cloud Plus); the hub's name points home"
+        in render_text(r)
+    )
 
 
 def test_wrong_passwords_are_counted_by_address():
