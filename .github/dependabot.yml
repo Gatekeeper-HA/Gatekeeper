@@ -3,7 +3,9 @@
 # The image's Python packages are scripts/lock.sh's (the weekly .github/workflows/deps.yml).
 #
 # Only releases at least 7 days old, like scripts/lock.sh: a broken or malicious release
-# usually comes to light within days. Security updates don't wait.
+# usually comes to light within days. A new major waits 30 days where Dependabot can tell
+# majors apart (pip; not Actions or images). Unlike lock.sh, it counts 0.13 to 0.14 as a
+# minor. Security updates don't wait.
 
 version: 2
 
@@ -41,4 +43,4 @@ updates:
   - package-ecosystem: pip
     directories: [/cloud, /cloud/relay, /.github/image-check]
     schedule: { interval: weekly, day: monday }
-    cooldown: { default-days: 7 }
+    cooldown: { default-days: 7, semver-major-days: 30 }

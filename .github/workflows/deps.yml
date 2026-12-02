@@ -57,13 +57,18 @@ jobs:
               if m := re.match(r"^([-+])([A-Za-z0-9_.-]+)==([^ ;]+)", line):
                   (old if m[1] == "-" else new)[m[2].lower()] = m[3]
           names = sorted(n for n in set(old) | set(new) if old.get(n) != new.get(n))
-          cutoff = re.search(r"releases from before (\S+)", open("requirements.lock").read())[1]
+          lock = open("requirements.lock").read()
+          cutoff = re.search(r"releases from before (\S+)", lock)[1]
+          held = re.search(r"^# New majors held back until \d+ days old: (.*)\.$", lock, re.M)
           with open("body.md", "w") as f:
               f.write(f"The image's packages at their newest releases from before {cutoff} "
-                      "(`scripts/lock.sh --upgrade`, a 7-day cooldown).\n\n"
+                      "(`scripts/lock.sh --upgrade`: a 7-day cooldown, 30 days for a new "
+                      "major).\n\n"
                       "| Package | Was | Now |\n|---|---|---|\n")
               for n in names:
                   f.write(f"| {n} | {old.get(n, '(new)')} | {new.get(n, '(gone)')} |\n")
+              if held:
+                  f.write(f"\nNew majors not yet 30 days old, held back: `{held[1]}`.\n")
               f.write("\nThe image check (`image.yml`) builds the image and runs the tests, "
                       "Gatekeeper's models and pip-audit in it. Merging deploys to the rig.\n")
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a") as out:
