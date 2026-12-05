@@ -514,6 +514,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Daily report: the *Relay* line on a day with no restart** (#236). `tunnel.py` logs its
+  state and the hub name's route only when they change, so on a quiet day the line said
+  *no tunnel state logged*, and a tunnel down since before the window read like one that was
+  up. `daily-report.sh` now sends the relay's state lines in `### startup`, and the report
+  takes the last state and route before the window as how the day began (not counted as the
+  day's ups or closes), as it does for the doorbell listener (#166).
 - **Live shows the door within a second or two, instead of 5–8 s.**
   - **The cause:** go2rtc's live streams ran the whole stream through ffmpeg, only to
     make the camera's AAC sound Opus. ffmpeg probed the video for 4–5 s before go2rtc could
