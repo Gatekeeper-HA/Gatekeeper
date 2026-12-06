@@ -150,6 +150,7 @@ add-on options in Home Assistant). Unset or empty variables use the default.
 | `OWN_PERCEPTION_FPS` | `5` | Frames looked at per second, at most. The compose stack sets `3` |
 | `OWN_PERCEPTION_THRESHOLD` | `0.3` | The detector's score (0–1) that counts as a person |
 | `OWN_PERCEPTION_STALL_SECONDS` | `60` | With `PERCEPTION=own`: own perception not looking for this long makes Gatekeeper unhealthy, and after `HANG_EXIT_SECONDS` it restarts ([health](#health)) |
+| `CAMERA_DOWN_ALERT_MINUTES` | `15` | With own perception on: no video from the camera for this long sends the owner one notification (*The … camera is down*), and a quiet one when it's back. Logged as `camera watch: …` warnings. `0` turns it off |
 | `OWN_PERCEPTION_THREADS` | `2` | CPU threads for the detector |
 | `OWN_PERCEPTION_DEVICE` | `auto` | `auto`: the detector runs on an NVIDIA GPU when the image has CUDA ([GPU](#gpu-nvidia)) and it works, else on the CPU. `cuda` logs a warning when it falls back. The GPU override sets `cuda` |
 | `RECORDING` | `false` | Gatekeeper's own clips while someone's at the door, from `FACE_RTSP_URL` and the microphone: [recordings](#recordings). Needs `OWN_PERCEPTION`; the compose stack reads it from `.env` |

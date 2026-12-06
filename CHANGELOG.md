@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **The owner is told when the camera's video stops** (#238). A doorbell that drops off the
+  network (Wi-Fi, the router) left Gatekeeper healthy and silent for hours: nobody at the
+  door could be seen, and only the daily report said so. With own perception on, no frame
+  for `CAMERA_DOWN_ALERT_MINUTES` (default 15, `0` = off) sends one notification, and a quiet
+  one when the video is back (`camera_watch.py`).
 - **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
   go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
   `live view started` lines. Nothing on days nobody opened Live.
