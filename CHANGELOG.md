@@ -514,6 +514,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Daily report: a doorbell down since before the window keeps when it stopped.** While the
+  button listener is down, it logs a stop on every failed reconnect, and the report took the
+  last one before the window: an outage a day old read as stopped a minute before the window,
+  with an empty firmware (`Doorbell: firmware ;`) and *restarted*. The report now starts from
+  the last `listening` line and the stop that followed it; the *Doorbell* line says *button
+  listener stopped: …, not back* for one that hasn't come back, and leaves out the firmware
+  when none is known (#240).
 - **Live shows the door within a second or two, instead of 5–8 s.**
   - **The cause:** go2rtc's live streams ran the whole stream through ffmpeg, only to
     make the camera's AAC sound Opus. ffmpeg probed the video for 4–5 s before go2rtc could
