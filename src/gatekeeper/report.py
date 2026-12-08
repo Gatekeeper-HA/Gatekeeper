@@ -691,12 +691,16 @@ def hub_name_info(lines: list[str], now: float) -> dict | None:
     return info if seen else None
 
 
-def relay_info(lines: list[str]) -> dict | None:
+def relay_info(lines: list[str], before: list[str] = ()) -> dict | None:
     """The web page away from home through the relay (tunnel.py) in the window: its last
     state (``up``, ``off`` with ``why``, ``failing``), how many times the tunnel came up,
     closed or couldn't connect, where the hub's name last pointed (``relay``/``home``) and
     failed route updates, and Live away from home (``through the relay``, ``no public
-    address``) with its TURN refusals. None when it logged nothing."""
+    address``) with its TURN refusals. None when it logged nothing.
+
+    tunnel.py logs its state and route only when they change, so on a quiet day they come
+    before the window: ``before`` (from ``last_before()``) is how the day began, giving the
+    state and route only, not counted as the day's ups or closes (Gatekeeper#236)."""
     info: dict = {
         "state": None,
         "relay": None,
@@ -710,6 +714,20 @@ def relay_info(lines: list[str]) -> dict | None:
         "turn_failures": 0,
     }
     seen = False
+    for line in before:
+        m = GATEKEEPER_LINE.match(line)
+        message = m["message"] if m else line
+        if u := RELAY_UP.match(message):
+            info.update(state="up", relay=u["relay"], why=None)
+        elif o := RELAY_OFF.match(message):
+            info.update(state="off", why=o["why"] or o["service"])
+        elif RELAY_CONNECT_FAILED.match(message) or RELAY_CLOSED.match(message):
+            info["state"] = "failing"
+        elif r := RELAY_ROUTE.match(message):
+            info["route"] = "relay" if r["via"] == "at the relay" else "home"
+        else:
+            continue
+        seen = True
     for line in lines:
         m = GATEKEEPER_LINE.match(line)
         message = m["message"] if m else line
@@ -1986,7 +2004,11 @@ def build(i: Inputs) -> dict:
         "own_perception": own,
         "recording": recording,
         "hub_name": hub_name,
-        "relay": relay_info(sources.get("gatekeeper", [])),
+        "relay": relay_info(
+            sources.get("gatekeeper", []),
+            last_before(startup, since, RELAY_UP, RELAY_OFF, RELAY_CONNECT_FAILED, RELAY_CLOSED)
+            + last_before(startup, since, RELAY_ROUTE),
+        ),
         "wrong_passwords": wrong_passwords,
         "delivery_guess": i.delivery_guess,
         "conversation_model": i.conversation_model,

@@ -2581,6 +2581,65 @@ def test_the_relay_says_why_it_is_off():
     )
 
 
+def test_a_day_with_no_restart_keeps_the_relay_state_it_began_in():
+    # Up for two days, nothing changed in the window: tunnel.py's state and route lines
+    # are in the container's whole log only (Gatekeeper#236).
+    started = NOW - 2 * 86400
+    startup = startup_log(
+        (started, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (started + 1, "tunnel", "relay: the hub's name points at the relay"),
+    )
+    day = own_log((NOW - 5000, "tunnel", "relay: Live away from home goes through the relay"))
+    r = build(inputs(log_text=day + startup))
+    assert r["relay"] == {
+        "state": "up",
+        "relay": "relay.gatekeeperhome.net",
+        "why": None,
+        "ups": 0,  # the day began up; it didn't come up in the window
+        "closed": 0,
+        "connect_failures": 0,
+        "route": "relay",
+        "route_failures": 0,
+        "live": "through the relay",
+        "turn_failures": 0,
+    }
+    assert (
+        "Relay: tunnel up through relay.gatekeeperhome.net; the hub's name points at the relay; "
+        "Live away from home goes through the relay"
+    ) in render_text(r)
+    # Nothing at all in the window: the line still says how the day began.
+    assert build(inputs(log_text=startup))["relay"]["state"] == "up"
+
+
+def test_a_tunnel_down_since_before_the_window_reads_down_not_unknown():
+    startup = startup_log(
+        (NOW - 2 * 86400, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 2 * 86400 + 1, "tunnel", "relay: the hub's name points at the relay"),
+        (NOW - 86400 - 600, "tunnel", "relay: the tunnel closed; connecting again"),
+        (NOW - 86400 - 599, "tunnel", "relay: the hub's name points home"),
+    )
+    r = build(inputs(log_text=startup))
+    relay = r["relay"]
+    assert (relay["state"], relay["route"], relay["closed"]) == ("failing", "home", 0)
+    assert "Relay: tunnel down, connecting again; the hub's name points home" in render_text(r)
+
+
+def test_relay_lines_inside_the_window_win_over_the_state_before_it():
+    startup = startup_log(
+        (NOW - 2 * 86400, "tunnel", "relay: tunnel up through relay.gatekeeperhome.net"),
+        (NOW - 7000, "tunnel", "relay: the tunnel closed; connecting again"),
+        (NOW - 6900, "tunnel", "relay: tunnel up through relay2.gatekeeperhome.net"),
+    )
+    day = own_log(
+        (NOW - 7000, "tunnel", "relay: the tunnel closed; connecting again"),
+        (NOW - 6900, "tunnel", "relay: tunnel up through relay2.gatekeeperhome.net"),
+    )
+    r = build(inputs(log_text=day + startup))
+    assert (r["relay"]["state"], r["relay"]["relay"]) == ("up", "relay2.gatekeeperhome.net")
+    assert (r["relay"]["ups"], r["relay"]["closed"]) == (1, 1)  # counted once, from the day
+    assert "startup" not in r["logs"]["sources"]
+
+
 def test_wrong_passwords_are_counted_by_address():
     log = own_log(
         (NOW - 9000, "logins", "web: a wrong password from 192.168.1.31 (1 in 15 min)"),

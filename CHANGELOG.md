@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **The owner is told when the camera's video stops** (#238). A doorbell that drops off the
+  network (Wi-Fi, the router) left Gatekeeper healthy and silent for hours: nobody at the
+  door could be seen, and only the daily report said so. With own perception on, no frame
+  for `CAMERA_DOWN_ALERT_MINUTES` (default 15, `0` = off) sends one notification, and a quiet
+  one when the video is back (`camera_watch.py`).
 - **Daily report: a *Live* line** (#231): how many times the Live page started (HD apart),
   go2rtc's answer time (median and max) and the starts that failed, from `live.py`'s
   `live view started` lines. Nothing on days nobody opened Live.
@@ -521,6 +526,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the last `listening` line and the stop that followed it; the *Doorbell* line says *button
   listener stopped: …, not back* for one that hasn't come back, and leaves out the firmware
   when none is known (#240).
+- **Daily report: the *Relay* line on a day with no restart** (#236). `tunnel.py` logs its
+  state and the hub name's route only when they change, so on a quiet day the line said
+  *no tunnel state logged*, and a tunnel down since before the window read like one that was
+  up. `daily-report.sh` now sends the relay's state lines in `### startup`, and the report
+  takes the last state and route before the window as how the day began (not counted as the
+  day's ups or closes), as it does for the doorbell listener (#166).
 - **Live shows the door within a second or two, instead of 5–8 s.**
   - **The cause:** go2rtc's live streams ran the whole stream through ffmpeg, only to
     make the camera's AAC sound Opus. ffmpeg probed the video for 4–5 s before go2rtc could
