@@ -489,6 +489,26 @@ def last_before(lines: list[str], since: float, *patterns: re.Pattern) -> list[s
     return found
 
 
+def button_before(lines: list[str], since: float) -> list[str]:
+    """How the doorbell button's listener began the window, from Gatekeeper's ``lines``
+    before ``since``: its last ``listening`` line (with the firmware) and, when it was down
+    by then, the ``stopped`` line that began that outage. While it's down, button.py logs a
+    stop on every failed reconnect, so the last stop is only the latest retry
+    (Gatekeeper#240)."""
+    found: list[str] = []
+    for line in lines:
+        m = GATEKEEPER_LINE.match(line)
+        if not m or log_time(m["time"]) >= since:
+            continue
+        if BUTTON_LISTENING.search(m["message"]):
+            found = [line]
+        elif BUTTON_STOPPED.search(m["message"]) and not any(
+            BUTTON_STOPPED.search(GATEKEEPER_LINE.match(x)["message"]) for x in found
+        ):
+            found.append(line)
+    return found
+
+
 def doorbell_info(lines: list[str]) -> dict | None:
     """The doorbell button's listener (button.py): the firmware it reported on each
     connection (a change is an update), each time it stopped and how long until it was
@@ -1857,10 +1877,7 @@ def build(i: Inputs) -> dict:
         if own_on
         else "shadow",
     )
-    doorbell = doorbell_info(
-        last_before(startup, since, BUTTON_LISTENING, BUTTON_STOPPED)
-        + sources.get("gatekeeper", [])
-    )
+    doorbell = doorbell_info(button_before(startup, since) + sources.get("gatekeeper", []))
     if doorbell:
         stopped = doorbell["stops"][-1]["at"] if doorbell["stops"] else "?"
         check(
@@ -2329,15 +2346,23 @@ def summary_lines(report: dict) -> list[str]:
     if bell := report.get("doorbell"):
         stops = [
             f"{x['at']}"
-            + (f", back after {x['back_minutes']:g} min" if x["back_minutes"] is not None else "")
+            + (
+                f", back after {x['back_minutes']:g} min"
+                if x["back_minutes"] is not None
+                else ", not back"
+            )
             for x in bell["stops"]
         ]
-        lines.append(
-            "Doorbell: firmware "
-            + " → ".join(bell["firmware"])
-            + (" (updated)" if len(bell["firmware"]) > 1 else "")
-            + (f"; button listener restarted: {'; '.join(stops)}" if stops else "")
-        )
+        parts = []
+        if bell["firmware"]:
+            parts.append(
+                "firmware "
+                + " → ".join(bell["firmware"])
+                + (" (updated)" if len(bell["firmware"]) > 1 else "")
+            )
+        if stops:
+            parts.append(f"button listener stopped: {'; '.join(stops)}")
+        lines.append("Doorbell: " + "; ".join(parts))
     if own := report.get("own_perception"):
         starts = own.get("mode") == "visits"
         lines.append(

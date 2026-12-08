@@ -1607,8 +1607,7 @@ def test_the_doorbell_restarting_and_updating_is_reported():
     assert "doorbell_button" not in failing(r)
     assert (
         "Doorbell: firmware v3.0.0.6460_2605211897 → v3.0.0.6700_2611010000 (updated); "
-        f"button listener restarted: {report.local(NOW - 6000)}, back after 2.5 min"
-        in render_text(r)
+        f"button listener stopped: {report.local(NOW - 6000)}, back after 2.5 min" in render_text(r)
     )
 
 
@@ -1668,6 +1667,45 @@ def test_a_doorbell_listener_down_since_before_the_window_fails_its_check():
     assert failing(r)["doorbell_button"] == (
         f"the doorbell button isn't heard: its listener stopped at {report.local(stopped)}"
     )
+
+
+def test_a_doorbell_down_for_days_keeps_when_it_stopped_and_its_firmware():
+    # Down since yesterday: button.py logs a stop on every failed reconnect, before the
+    # window and through it. The outage began at the first stop, not the last retry
+    # (Gatekeeper#240).
+    stopped = NOW - 2 * 86400 + 60
+    retries = [NOW - 86400 - 120, NOW - 86400 - 60]
+    startup = startup_log(
+        (NOW - 2 * 86400, "button", BUTTON_ON),
+        *[
+            (t, "button", "doorbell button listener stopped: Cannot connect to host")
+            for t in [stopped, *retries, NOW - 600]
+        ],
+    )
+    day = button_log(
+        (NOW - 600, "WARNING", "doorbell button listener stopped: Cannot connect to host")
+    )
+    r = build(inputs(log_text=day + startup))
+    assert r["doorbell"]["firmware"] == ["v3"]
+    assert r["doorbell"]["stops"] == [
+        {"at": report.local(stopped), "why": "Cannot connect to host", "back_minutes": None}
+    ]
+    assert failing(r)["doorbell_button"] == (
+        f"the doorbell button isn't heard: its listener stopped at {report.local(stopped)}"
+    )
+    assert (
+        f"Doorbell: firmware v3; button listener stopped: {report.local(stopped)}, not back"
+        in render_text(r)
+    )
+
+
+def test_a_doorbell_line_with_no_firmware_known_leaves_it_out():
+    log = button_log(
+        (NOW - 600, "ERROR", "doorbell button listener stopped: Cannot connect to host")
+    )
+    text = render_text(build(inputs(log_text=log)))
+    assert f"Doorbell: button listener stopped: {report.local(NOW - 600)}, not back" in text
+    assert "firmware ;" not in text
 
 
 def test_state_lines_inside_the_window_come_from_the_days_log_not_startup():
@@ -2614,8 +2652,7 @@ def test_wrong_passwords_are_counted_by_address():
         "addresses": {"192.168.1.31": 2, "172.18.0.1": 1},
     }
     assert (
-        "Wrong passwords on the web page: 3 (from 172.18.0.1 ×1, 192.168.1.31 ×2)"
-        in render_text(r)
+        "Wrong passwords on the web page: 3 (from 172.18.0.1 ×1, 192.168.1.31 ×2)" in render_text(r)
     )
     assert build(inputs())["wrong_passwords"] is None
 
