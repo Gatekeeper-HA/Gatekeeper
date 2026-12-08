@@ -14,7 +14,7 @@ x-logging: &logging
 
 services:
   pdns:
-    image: powerdns/pdns-auth-50:5.0.8
+    image: powerdns/pdns-auth-50:5.0.10
     restart: unless-stopped
     environment:
       PDNS_AUTH_API_KEY: ${PDNS_API_KEY:?set PDNS_API_KEY in .env}
