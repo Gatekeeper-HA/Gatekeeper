@@ -462,6 +462,25 @@ def used_zones(settings: Settings) -> dict[str, str]:
     return purposes
 
 
+def start_camera_watch(settings: Settings, own, backends):
+    """Tell the owner when own perception has had no frame for CAMERA_DOWN_ALERT_MINUTES
+    (camera_watch.py). Returns the CameraWatch."""
+    from gatekeeper.camera_watch import CameraWatch
+
+    def last_frame() -> float | None:
+        newest = own.newest()
+        return newest[0] if newest else None
+
+    watch = CameraWatch(
+        last_frame,
+        backends,
+        settings.camera_down_alert_minutes * 60,
+        camera=settings.camera_name,
+    )
+    start_thread("camera-watch", watch.run_forever)
+    return watch
+
+
 def start_own_perception(settings: Settings, zones: Zones, listeners=(), on_look=lambda: None):
     """Our own perception (own_perception.py): it logs each person track, with the zones
     it walked through, and tells each of ``listeners`` (the recorder, and with
@@ -879,6 +898,8 @@ def main() -> None:
         if own_visits:
             perception.attach(own)
         on_stop.append(own.stop)
+        if settings.camera_down_alert_minutes > 0:
+            start_camera_watch(settings, own, notifier.backends)
     if recorder is not None:
         on_stop.append(recorder.stop)  # after own perception: its last tracks go in
     start_thread("retention", Retention(settings).run_forever)
