@@ -88,9 +88,7 @@ if {
   # State lines logged when Gatekeeper starts: on a day with no restart they come before
   # the window, and the report takes the last one before it as how the day began.
   echo "### startup"
-  docker logs gatekeeper 2>&1 \
-    | grep -E "listening for button presses|doorbell button listener stopped|own perception on \(|relay: (tunnel up through|off|couldn't connect|the tunnel closed|the hub's name points)" \
-    || true
+  startup_log
   echo "### gatekeeper"
   day_log gatekeeper
   echo "### frigate"

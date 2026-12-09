@@ -45,7 +45,31 @@ keep_logs() {
     [ -n "$id" ] || continue
     docker logs --timestamps --since 24h "$name" > "$state/logs/$name-$id.log" 2>&1 || true
   done
+  id=$(docker inspect -f '{{.Id}}' gatekeeper 2>/dev/null | cut -c1-12 || true)
+  if [ -n "$id" ]; then  # its state lines from its whole log: see startup_log
+    docker logs gatekeeper 2>&1 | grep -E "$STATE_LINES" > "$state/logs/gatekeeper-$id.state" \
+      || true
+  fi
   find "$state/logs" -name '*.log' -mtime +1 -delete 2>/dev/null || true
+  find "$state/logs" -name '*.state' -mtime +30 -delete 2>/dev/null || true
+}
+
+# Gatekeeper's state lines, logged when it starts or the state changes (the doorbell
+# button's listener, own perception's mode, the relay): the report takes the last one
+# before its window as how the day began.
+STATE_LINES='listening for button presses|doorbell button listener stopped|own perception on \(|relay: (tunnel up through|off|couldn'"'"'t connect|the tunnel closed|the hub'"'"'s name points)'
+
+# startup_log: Gatekeeper's state lines, oldest first: those keep_logs saved of the
+# containers a deploy replaced, then the current container's. A deploy during the window
+# starts a new log, so without the old ones a state from before the window (a doorbell
+# down for days) is lost (#247).
+startup_log() {
+  local id f
+  id=$(docker inspect -f '{{.Id}}' gatekeeper 2>/dev/null | cut -c1-12 || true)
+  for f in $(ls -tr "$state/logs"/gatekeeper-*.state 2>/dev/null); do
+    [ "$f" = "$state/logs/gatekeeper-$id.state" ] || cat "$f"
+  done
+  docker logs gatekeeper 2>&1 | grep -E "$STATE_LINES" || true
 }
 
 # day_log NAME: the container's last 24 h of log, after what keep_logs saved of the

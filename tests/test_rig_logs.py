@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from gatekeeper import report
+
 REPO = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(
@@ -67,7 +69,7 @@ def test_a_replaced_containers_log_is_kept_for_the_day(rig):
         f'{stamp(3599)}   File "app.py", line 1, in <module>\n'
     )
     rig("keep_logs")
-    assert [p.name for p in rig.logs.iterdir()] == ["gatekeeper-aaaaaaaaaaaa.log"]
+    assert [p.name for p in rig.logs.glob("*.log")] == ["gatekeeper-aaaaaaaaaaaa.log"]
 
     # The deploy recreated Gatekeeper.
     (rig.fake / "id-gatekeeper").write_text("bbbbbbbbbbbb4567\n")
@@ -101,4 +103,70 @@ def test_saved_logs_older_than_two_days_are_dropped(rig):
     (rig.fake / "tslog-gatekeeper").write_text("")
     rig("keep_logs")
 
-    assert [p.name for p in rig.logs.iterdir()] == ["gatekeeper-aaaaaaaaaaaa.log"]
+    assert [p.name for p in rig.logs.glob("*.log")] == ["gatekeeper-aaaaaaaaaaaa.log"]
+
+
+def gk(when: str, message: str) -> str:
+    return f"{when},000 WARNING gatekeeper.button [-] {message}"
+
+
+LISTENING = "listening for button presses on 192.0.2.10 (firmware v3)"
+STOPPED = "doorbell button listener stopped: Cannot connect to host"
+
+
+def test_startup_log_keeps_the_state_lines_of_a_container_a_deploy_replaced(rig):
+    # Down for days, back during the window, then a deploy recreated Gatekeeper: the new
+    # container's log has nothing from before the window (Gatekeeper#247).
+    (rig.fake / "id-gatekeeper").write_text("aaaaaaaaaaaa0123\n")
+    (rig.fake / "tslog-gatekeeper").write_text("")
+    (rig.fake / "log-gatekeeper").write_text(
+        gk("2026-12-01 23:14:00", LISTENING)
+        + "\n"
+        + "2026-12-02 08:00:00,000 INFO gatekeeper.app [-] a visit, not a state line\n"
+        + gk("2026-12-04 21:07:00", STOPPED)
+        + "\n"
+        + gk("2026-12-07 18:58:00", STOPPED)
+        + "\n"
+        + gk("2026-12-07 19:02:00", STOPPED)
+        + "\n"
+        + gk("2026-12-07 20:47:00", LISTENING)
+        + "\n"
+    )
+    rig("keep_logs")
+    (rig.fake / "id-gatekeeper").write_text("bbbbbbbbbbbb4567\n")
+    (rig.fake / "log-gatekeeper").write_text(gk("2026-12-07 22:19:00", LISTENING) + "\n")
+
+    startup = rig("startup_log").splitlines()
+    assert startup == [
+        gk("2026-12-01 23:14:00", LISTENING),
+        gk("2026-12-04 21:07:00", STOPPED),
+        gk("2026-12-07 18:58:00", STOPPED),
+        gk("2026-12-07 19:02:00", STOPPED),
+        gk("2026-12-07 20:47:00", LISTENING),
+        gk("2026-12-07 22:19:00", LISTENING),
+    ]
+    # The report then finds when the outage began, not the window's first retry.
+    since = report.log_time("2026-12-07 19:01:00")
+    assert report.button_before(startup, since) == [
+        gk("2026-12-01 23:14:00", LISTENING),
+        gk("2026-12-04 21:07:00", STOPPED),
+    ]
+
+
+def test_startup_log_without_a_replaced_container_is_its_own_state_lines(rig):
+    # keep_logs runs before every deploy; a deploy that kept the container adds nothing twice.
+    (rig.fake / "id-gatekeeper").write_text("aaaaaaaaaaaa0123\n")
+    (rig.fake / "tslog-gatekeeper").write_text("")
+    (rig.fake / "log-gatekeeper").write_text(
+        gk("2026-12-07 22:19:00", LISTENING) + "\nsomething else\n"
+    )
+    rig("keep_logs")
+
+    assert rig("startup_log").splitlines() == [gk("2026-12-07 22:19:00", LISTENING)]
+
+
+def test_startup_log_with_nothing_saved_and_no_state_lines_is_empty(rig):
+    (rig.fake / "id-gatekeeper").write_text("aaaaaaaaaaaa0123\n")
+    (rig.fake / "log-gatekeeper").write_text("nothing of note\n")
+
+    assert rig("startup_log") == ""
