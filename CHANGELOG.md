@@ -519,6 +519,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   times and how each visit ended only, so a warning on a harmless visit can be found.
 
 ### Fixed
+- **Daily report: a deploy during the window no longer loses the state from before it** (#247).
+  The report reads the doorbell listener, own perception and relay states from before the
+  window out of Gatekeeper's whole log, but a recreated container starts a new log. A doorbell
+  down for days that came back before a deploy read as *stopped* at the window's first minute.
+  `keep_logs` now also saves a replaced container's state lines (for 30 days), and
+  `startup_log` (`scripts/rig/lib.sh`) puts them before the current container's.
 - **Daily report: a doorbell down since before the window keeps when it stopped.** While the
   button listener is down, it logs a stop on every failed reconnect, and the report took the
   last one before the window: an outage a day old read as stopped a minute before the window,
