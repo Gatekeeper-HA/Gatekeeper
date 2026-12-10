@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
+Gatekeeper on your phone, and the first steps to a hub of our own. The web page has the
+visits with their pictures and clips, Live to see the door and talk to whoever is there,
+the household faces, the zones and the settings. It installs as an app with its own
+notifications. A hub name gives it a certificate phones trust, and with Cloud Plus it works
+away from home through the relay. At the door: household faces, package alerts, quick
+replies, threat levels with 911 buttons, Halloween, and greetings with some personality.
+Own perception, recordings and zones let Gatekeeper run without Frigate, and a knock can
+start a visit. The delivery guess and the conversation model run in shadow. Python 3.13,
+with dependencies kept current after a 7-day cooldown. All of it ran on the project's rig,
+at a real front door, before the release.
+
 ### Added
 - **The owner is told when the camera's video stops** (#238). A doorbell that drops off the
   network (Wi-Fi, the router) left Gatekeeper healthy and silent for hours: nobody at the
@@ -77,7 +90,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   name it recognized and the label (*Labelled otherwise after a face recognition …*,
   `counts.labels_face_disputed`), so the visit and its snapshot can be found. Before, the
   *Your labels* line gave only a tally.
-- **The relay's server** (`cloud/relay`): SniTun 0.47 on port 443, and coturn 4.18 for Live.
+- **The relay's server** (`cloud/relay`): SniTun 0.47 on port 443, and coturn 4.19 for Live.
   - It closes tunnels whose pass has run out (SniTun checks passes only when a tunnel
     connects).
   - SniTun logs only warnings, and coturn nothing: no names or addresses are kept.
@@ -291,8 +304,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   classifier (AST, BSD-3-Clause, ONNX on the GPU) on those 2 seconds. Each knock is
   logged with whether anyone was on camera and whether a visit was running, and shows on
   the Visits page and in the daily report. On the rig's test, 4 of 4 sets of knocks were
-  heard and nothing else scored as one. Nothing at the door depends on it yet: later, a
-  knock with nobody on camera will be like a doorbell press.
+  heard and nothing else scored as one. In shadow nothing at the door depends on it;
+  `KNOCK_LISTENER=on` makes a knock a doorbell press (above).
 - **Delivery guess, in shadow** (`DELIVERY_GUESS`, off by default). For each greeted visit,
   Gatekeeper guesses whether it was a delivery: SigLIP (Apache-2.0) on full-resolution
   crops of the person, how they moved (left the way they came, walked away when greeted),
@@ -515,8 +528,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   *Logs kept across the deploy* instead of *Logs only since…*, which now only shows when a
   container was recreated some other way (by hand).
 - **The daily report says which visits the conversation model would have warned**
-  (Gatekeeper#195): *would have warned 1 (threat level: normal 1): Mon 09:15 (no_response)*,
-  times and how each visit ended only, so a warning on a harmless visit can be found.
+  (Gatekeeper#195): after *would have warned 1 (threat level: normal 1)* comes each visit's
+  start time and how it ended (`no_response`), nothing more, so a warning on a harmless visit
+  can be found.
 
 ### Fixed
 - **Daily report: a deploy during the window no longer loses the state from before it** (#247).
