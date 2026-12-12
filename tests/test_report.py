@@ -1374,13 +1374,15 @@ def test_own_perception_is_compared_with_frigates_arrivals():
 def test_porch_tracks_frigate_didnt_have_say_their_score_length_and_visit():
     # Two porch tracks with no Frigate arrival near them: one started a visit (its id is
     # the visit's event id), the other didn't. The report gives each one's best score and
-    # length, and says which started a visit (#148).
+    # length, how far it moved (#250; the other's line is from before it logged that), and
+    # says which started a visit (#148).
     on = "own perception on (visits): go2rtc:8554/front_door_sub, zones porch"
     started = (
         NOW - 3001,
         "own_perception",
         f"own perception: person track {NOW - 3020:.6f}-own7 start={NOW - 3020:.1f} "
-        f"end={NOW - 3008:.1f} zones=porch path=(0.40,0.90)->(0.41,0.90) best=0.57 hits=9",
+        f"end={NOW - 3008:.1f} zones=porch path=(0.40,0.90)->(0.41,0.90) best=0.57 hits=9 "
+        "moved=0.01",
     )
     log = own_log((NOW - 8000, "app", on), started, own_track(NOW - 2000, NOW - 1990, "porch"))
     greeted = visit(NOW - 3020, NOW - 2990, event_id=f"{NOW - 3020:.6f}-own7")
@@ -1397,12 +1399,24 @@ def test_porch_tracks_frigate_didnt_have_say_their_score_length_and_visit():
     own = r["own_perception"]
     assert own["extra"] == [report.local(NOW - 3020), report.local(NOW - 2000)]
     assert own["extra_tracks"] == [
-        {"at": report.local(NOW - 3020), "seconds": 12.0, "best": 0.57, "visit": "completed"},
-        {"at": report.local(NOW - 2000), "seconds": 10.0, "best": 0.88, "visit": None},
+        {
+            "at": report.local(NOW - 3020),
+            "seconds": 12.0,
+            "best": 0.57,
+            "moved": 0.01,
+            "visit": "completed",
+        },
+        {
+            "at": report.local(NOW - 2000),
+            "seconds": 10.0,
+            "best": 0.88,
+            "moved": None,
+            "visit": None,
+        },
     ]
     assert (
         f"2 on the porch Frigate didn't have (1 started a visit: {report.local(NOW - 3020)} "
-        f"0.57, 12 s, visit: completed; {report.local(NOW - 2000)} 0.88, 10 s)"
+        f"0.57, 12 s, moved 0.01, visit: completed; {report.local(NOW - 2000)} 0.88, 10 s)"
     ) in render_text(r)
 
 

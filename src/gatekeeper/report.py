@@ -219,7 +219,7 @@ KNOCK_STATS = re.compile(
 )
 OWN_TRACK = re.compile(
     r"own perception: person track (?P<id>\S+) start=(?P<start>[\d.]+) end=(?P<end>[\d.]+) "
-    r"zones=(?P<zones>\S+)(?:.*? best=(?P<best>[\d.]+))?"
+    r"zones=(?P<zones>\S+)(?:.*? best=(?P<best>[\d.]+))?(?:.*? moved=(?P<moved>[\d.]+))?"
 )
 OWN_STREAM_ENDED = re.compile(r"^own perception: stream ended; reconnecting")
 OWN_STATS = re.compile(
@@ -820,7 +820,8 @@ def own_perception_info(
         elif t := OWN_TRACK.search(message):
             zones_seen = set() if t["zones"] == "-" else set(t["zones"].split(","))
             best = float(t["best"]) if t["best"] else None
-            tracks.append((float(t["start"]), float(t["end"]), zones_seen, t["id"], best))
+            moved = float(t["moved"]) if t["moved"] else None
+            tracks.append((float(t["start"]), float(t["end"]), zones_seen, t["id"], best, moved))
         elif st := OWN_STATS.search(message):
             stats.append({k: v if k == "device" else int(v) for k, v in st.groupdict().items()})
             if m:  # it ran for the hour before this line
@@ -907,12 +908,14 @@ def own_perception_info(
         "tracks": len(tracks),
         "extra": [local(t[0]) for t in extra],
         # With PERCEPTION=own such a track starts a visit: its score and length help tell a
-        # false detection from someone Frigate missed (#148).
+        # false detection from someone Frigate missed (#148), and so does how far it moved
+        # from where it started (a fraction of the frame; None in logs before #250).
         "extra_tracks": [
             {
                 "at": local(t[0]),
                 "seconds": round(t[1] - t[0], 1),
                 "best": t[4],
+                "moved": t[5],
                 "visit": outcomes.get(t[3]),
             }
             for t in extra
@@ -949,7 +952,7 @@ def nearest_track(arrival: dict, tracks: list, now: float, in_zone, outcomes: di
         "track": None,
     }
     best = None
-    for t0, t1, zones_seen, track_id, _ in tracks:
+    for t0, t1, zones_seen, track_id, *_ in tracks:
         if t1 < start:
             gap, when = start - t1, "before"
         elif t0 > end:
@@ -1009,8 +1012,8 @@ def missed_near_text(own: dict) -> str:
 
 def extra_tracks_text(own: dict, most: int = 10) -> str:
     """The porch tracks Frigate didn't have, for the Own perception line: how many started
-    a visit, then each one's time, best score and length (reports from before #148 have
-    the times only)."""
+    a visit, then each one's time, best score, length and how far it moved (reports from
+    before #148 have the times only, from before #250 no movement)."""
     tracks = own.get("extra_tracks")
     if tracks is None:
         return ", ".join(own["extra"][:most])
@@ -1018,6 +1021,8 @@ def extra_tracks_text(own: dict, most: int = 10) -> str:
     parts = []
     for t in tracks[:most]:
         about = ([f"{t['best']:.2f}"] if t["best"] is not None else []) + [f"{t['seconds']:g} s"]
+        if t.get("moved") is not None:
+            about.append(f"moved {t['moved']:.2f}")
         if t["visit"]:
             about.append(f"visit: {t['visit']}")
         parts.append(f"{t['at']} {', '.join(about)}")

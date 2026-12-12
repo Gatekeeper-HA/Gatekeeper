@@ -17,6 +17,7 @@ arrivals. Frigate still drives the visits.
 from __future__ import annotations
 
 import logging
+import math
 import sys
 import threading
 import time
@@ -415,10 +416,13 @@ def summary(track: Track) -> str:
     """The shadow log's line for a track that ended (the daily report reads it)."""
     zones = ",".join(track.entered) or "-"
     (sx, sy), (ex, ey) = track.path[0], track.path[-1]
+    # How far it got from where it started (fractions of the frame): someone who walks up
+    # and back out ends near their start, a still false detection never leaves it (#250).
+    moved = max(math.hypot(x - sx, y - sy) for x, y in track.path)
     return (
         f"own perception: person track {track.id} start={track.first:.1f} end={track.last:.1f} "
         f"zones={zones} path=({sx:.2f},{sy:.2f})->({ex:.2f},{ey:.2f}) best={track.best:.2f} "
-        f"hits={track.hits}"
+        f"hits={track.hits} moved={moved:.2f}"
     )
 
 
