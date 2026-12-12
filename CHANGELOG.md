@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Daily report: how far each porch track Frigate didn't have moved** (#250). Own
+  perception's track line logs `moved=`, the farthest its path got from where it started (a
+  fraction of the frame), and the *Own perception* line shows it next to each extra track's
+  score and length (*0.43, 36.9 s, moved 0.02, visit: completed*). A still object or shadow
+  taken for a person never leaves its start; someone who walks up and back out does. Data
+  for #147's minimum before such a track starts a visit; no threshold yet.
+
 ## [0.4.0] - 2026-12-09
 
 Gatekeeper on your phone, and the first steps to a hub of our own. The web page has the

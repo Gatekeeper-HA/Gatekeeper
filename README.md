@@ -1133,8 +1133,12 @@ else. Detections become tracks, and each track walks through Gatekeeper's
 [zones](#zones). When a track ends, the log says so:
 
 ```
-own perception: person track 1800000000.123456-own3 start=1800000000.1 end=1800000019.4 zones=porch,door path=(0.31,0.62)->(0.86,0.97) best=0.88 hits=41
+own perception: person track 1800000000.123456-own3 start=1800000000.1 end=1800000019.4 zones=porch,door path=(0.31,0.62)->(0.86,0.97) best=0.88 hits=41 moved=0.65
 ```
+
+`moved` is how far the track got from where it started, as a fraction of the frame: someone
+who walks up and back out ends near their start but still moved, a still object taken for a
+person never leaves it. The daily report shows it for each porch track Frigate didn't have.
 
 Every hour it logs how many frames it looked at, how long the detector took and where it
 ran. The daily report compares the tracks with Frigate's porch arrivals: those it saw in

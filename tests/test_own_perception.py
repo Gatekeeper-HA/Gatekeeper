@@ -233,8 +233,18 @@ def test_summary_line():
     (track,) = tracker.ended
     assert own.summary(track) == (
         "own perception: person track 100.000000-own1 start=100.0 end=100.2 zones=porch "
-        "path=(0.65,0.60)->(0.65,0.90) best=0.90 hits=2"
+        "path=(0.65,0.60)->(0.65,0.90) best=0.90 hits=2 moved=0.30"
     )
+
+
+def test_summary_says_how_far_a_track_got_from_its_start():
+    # Walking up and back out ends where it started: the path's farthest point counts, so
+    # it isn't taken for a still detection (#250).
+    tracker = Tracker("front_door", lambda: {"porch": PORCH}, zone_seconds=0)
+    steps = [person(0.6, 0.3, 0.7, 0.6, 0.7), person(0.6, 0.3, 0.7, 0.9, 0.9)]
+    walk(tracker, steps + [person(0.6, 0.3, 0.7, 0.6, 0.8)] + [None] * 22)
+    (track,) = tracker.ended
+    assert own.summary(track).endswith("path=(0.65,0.60)->(0.65,0.60) best=0.90 hits=3 moved=0.30")
 
 
 # -- the service --------------------------------------------------------------
