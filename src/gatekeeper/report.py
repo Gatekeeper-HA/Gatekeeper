@@ -1637,9 +1637,18 @@ def package_info(records: list[dict], lines: list[str]) -> dict:
             not_checked["lighting" if lighting else reason] += 1
         elif m := DOORSTEP_SCORE.search(line):
             scores.append((float(m.group(1)), float(m.group(2))))
+    # How long each package picked up had been there (hours): a pickup days later is a
+    # package the doorstep check kept that long (Gatekeeper#252).
+    ages = [
+        round((r.get("ts", 0) - since) / 3600, 1)
+        for r in records
+        if r.get("outcome") == "package_picked_up"
+        and (since := (r.get("details") or {}).get("since"))
+    ]
     return {
         "delivered": outcomes.get("package_delivered", 0),
         "picked_up": outcomes.get("package_picked_up", 0),
+        "picked_up_after_hours": ages,
         "checked": checked,
         "not_checked": dict(not_checked),  # visits whose doorstep wasn't compared
         "retries": retries,  # comparisons put off for the lighting
@@ -1647,6 +1656,10 @@ def package_info(records: list[dict], lines: list[str]) -> dict:
         # The highest package scores of the day's changes: (after, before).
         "top_scores": sorted(scores, reverse=True)[:5],
     }
+
+
+def _package_age(hours: float) -> str:
+    return f"{hours / 24:.1f} days" if hours >= 48 else f"{hours:.1f} h"
 
 
 def frigate_info(stats: dict | None, camera: str) -> dict | None:
@@ -2306,7 +2319,13 @@ def summary_lines(report: dict) -> list[str]:
         not_checked = sum(pk["not_checked"].values())
         top = pk["top_scores"][0][0] if pk["top_scores"] else None
         lines.append(
-            f"Packages: {pk['delivered']} delivered, {pk['picked_up']} picked up; doorstep "
+            f"Packages: {pk['delivered']} delivered, {pk['picked_up']} picked up"
+            + (
+                " (after " + ", ".join(map(_package_age, pk["picked_up_after_hours"])) + ")"
+                if pk.get("picked_up_after_hours")
+                else ""
+            )
+            + "; doorstep "
             f"checked {pk['checked']} time(s)"
             + (f" ({not_checked} more not: {', '.join(pk['not_checked'])})" if not_checked else "")
             + (f", {pk['retries']} retried for the lighting" if pk.get("retries") else "")

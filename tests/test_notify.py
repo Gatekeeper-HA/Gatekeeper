@@ -265,6 +265,28 @@ def test_compose_package_alerts(monkeypatch):
     assert taken.priority == 4
 
 
+def test_a_package_left_before_today_says_the_day(monkeypatch):
+    # Gatekeeper#252: "since 14:30" for a package left weeks ago read as left today.
+    import time
+
+    from gatekeeper.notify import _clock_time
+
+    now = time.mktime((2026, 12, 13, 22, 13, 0, 0, 0, -1))  # a Sunday evening
+
+    def at(day, hour, minute):
+        return time.mktime((2026, 12, day, hour, minute, 0, 0, 0, -1))
+
+    assert _clock_time(at(13, 14, 30), now) == "14:30"
+    assert _clock_time(at(12, 23, 50), now) == "Sat 23:50"
+    assert _clock_time(at(8, 9, 5), now) == "Tue 09:05"
+    assert _clock_time(time.mktime((2026, 11, 28, 14, 30, 0, 0, 0, -1)), now) == "Nov 28 14:30"
+    assert _clock_time(None, now) == "?"
+    monkeypatch.setattr("time.time", lambda: now)
+    since = {"since": at(12, 23, 50)}
+    n = compose(visit(event_id="package-1.0", outcome="package_picked_up", details=since))
+    assert n.message.startswith("It had been there since Sat 23:50.")
+
+
 def test_compose_someone_who_went_inside_is_quiet():
     n = compose(visit(outcome="entered", classification="no_response"))
     assert n.title == "Someone went inside by the front door"

@@ -603,8 +603,9 @@ Each reply is logged in `events.jsonl` as a `quick_reply` record with the visit'
 
 With `PACKAGE_ZONE` set, you get **Package at the front door** when a package is left
 there, with a photo of it, and **Package picked up** when it's gone, with Frigate's photo
-of who came. Once a package is seen, the courier's next trips with more aren't greeted
-again (`DELIVERY_TRIP_SECONDS`).
+of who came and when the package was left (the clock time if today, else the weekday, or
+the date past a week). Once a package is seen, the courier's next trips with more aren't
+greeted again (`DELIVERY_TRIP_SECONDS`).
 
 A package only arrives or leaves with someone at the door, so the doorstep isn't watched
 all the time. It's compared before and after each visit:
