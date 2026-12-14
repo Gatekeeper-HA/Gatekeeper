@@ -76,8 +76,18 @@ class Notification:
     tag: str = ""
 
 
-def _clock_time(ts) -> str:
-    return time.strftime("%H:%M", time.localtime(ts)) if ts else "?"
+def _clock_time(ts, now: float | None = None) -> str:
+    """When a package was left: the clock time if today, else with the weekday (within
+    a week) or the date, so a package left days ago doesn't read as one left today."""
+    if not ts:
+        return "?"
+    at, today = time.localtime(ts), time.localtime(time.time() if now is None else now)
+    clock = time.strftime("%H:%M", at)
+    if at[:3] == today[:3]:
+        return clock
+    if 0 <= (time.mktime(today) - ts) < 6 * 86400:
+        return f"{time.strftime('%a', at)} {clock}"
+    return f"{time.strftime('%b', at)} {at.tm_mday} {clock}"
 
 
 def compose(visit: Visit) -> Notification:

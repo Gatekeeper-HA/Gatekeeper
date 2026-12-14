@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A package picked up days after it was left: the notification says the day it was left,
+  not just the clock time, and the daily report's *Packages* line says how long each
+  picked-up package had been there (#252).
+
 ## [0.4.0] - 2026-12-09
 
 Gatekeeper on your phone, and the first steps to a hub of our own. The web page has the

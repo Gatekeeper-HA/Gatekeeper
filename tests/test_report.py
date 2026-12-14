@@ -896,6 +896,7 @@ def test_packages_and_the_doorstep_checks_are_reported():
     assert r["packages"] == {
         "delivered": 1,
         "picked_up": 0,
+        "picked_up_after_hours": [],
         "checked": 1,
         "not_checked": {"lighting": 1},
         "retries": 1,
@@ -906,6 +907,27 @@ def test_packages_and_the_doorstep_checks_are_reported():
         "Packages: 1 delivered, 0 picked up; doorstep checked 1 time(s) (1 more not: "
         "lighting), 1 retried for the lighting, 2 change(s), highest package score 0.81"
         in render_text(r)
+    )
+
+
+def test_a_package_picked_up_says_how_long_it_had_been_there():
+    # Gatekeeper#252: a package kept for days read like one left the same day.
+    def taken(since, ts):
+        return visit(
+            ts,
+            ts,
+            event_id=f"package-{since:.3f}",
+            outcome="package_picked_up",
+            trigger="package",
+            details={"box": [480, 448, 560, 480], "score": 0.55, "since": since},
+        )
+
+    old, recent = taken(NOW - 15 * 86400, NOW - 3600), taken(NOW - 7200, NOW - 1800)
+    r = build(inputs(visits=[old, recent], window_visits=[old, recent]))
+    assert r["packages"]["picked_up"] == 2
+    assert r["packages"]["picked_up_after_hours"] == [359.0, 1.5]
+    assert "Packages: 0 delivered, 2 picked up (after 15.0 days, 1.5 h); doorstep" in (
+        render_text(r)
     )
 
 
