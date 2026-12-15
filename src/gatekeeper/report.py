@@ -1136,14 +1136,26 @@ def deploy_text(deploy: dict) -> str:
 def delivery_guess_info(guesses: dict, labels: dict, since: float) -> dict | None:
     """Gatekeeper's delivery guesses: how many it made in the window, and how often they
     agree with the owner's labels so far (all of them: labels come slowly). None without
-    any guesses."""
+    any guesses. ``delivery_visits`` lists the window's visits guessed a delivery, by the
+    visit's start, and whether a package was seen on it (Gatekeeper#256)."""
     if not guesses:
         return None
+    window = {eid: g for eid, g in guesses.items() if g.get("at", 0) >= since}
+    called = sorted(
+        (visit_start({"event_id": eid}), g)
+        for eid, g in window.items()
+        if g.get("guess") == "delivery"
+    )
     out = {
-        "guessed": sum(1 for g in guesses.values() if g.get("at", 0) >= since),
-        "deliveries_guessed": sum(
-            1 for g in guesses.values() if g.get("at", 0) >= since and g.get("guess") == "delivery"
-        ),
+        "guessed": len(window),
+        "deliveries_guessed": len(called),
+        "delivery_visits": [
+            {
+                "at": local(start) if start else "?",
+                "package": bool((g.get("features") or {}).get("package_left")),
+            }
+            for start, g in called
+        ],
         "deliveries": {"right": 0, "of": 0},
         "others": {"right": 0, "of": 0},
     }
@@ -2222,7 +2234,19 @@ def summary_lines(report: dict) -> list[str]:
         d, o = dg["deliveries"], dg["others"]
         lines.append(
             f"Delivery guess (shadow): {dg['guessed']} visit(s) guessed, "
-            f"{dg['deliveries_guessed']} as deliveries; against your labels so far, "
+            f"{dg['deliveries_guessed']} as deliveries"
+            # Which visits (Gatekeeper#256); reports from before it have no list.
+            + (
+                " ("
+                + ", ".join(
+                    f"{v['at']} {'package seen' if v['package'] else 'no package seen'}"
+                    for v in dg["delivery_visits"]
+                )
+                + ")"
+                if dg.get("delivery_visits")
+                else ""
+            )
+            + "; against your labels so far, "
             f"deliveries {d['right']} of {d['of']} "
             f"right, others {o['right']} of {o['of']}"
         )

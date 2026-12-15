@@ -1043,7 +1043,8 @@ With `DELIVERY_GUESS` on, Gatekeeper guesses whether each greeted visitor was a 
 whether they started the visit by walking up, ringing or knocking (a press with nobody on
 camera has nobody to look at, so it gets no guess).
 For now it only shows the guess: on the Visits page next to your label, and in the daily
-report, which says how often the two agree. Nothing at the door depends on it yet.
+report, which says how often the two agree and which visits it called a delivery (with
+whether a package was seen on each). Nothing at the door depends on it yet.
 
 A minute after the visit, it looks at the person at the 3 moments they were closest to the
 camera, in full resolution from the recording. SigLIP (Google, Apache-2.0, ~200 MB,
