@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The daily report's *Delivery guess* line says which visits it called a delivery, and
+  whether a package was seen on each (#256).
+
 ## [0.4.0] - 2026-12-09
 
 Gatekeeper on your phone, and the first steps to a hub of our own. The web page has the

@@ -1792,26 +1792,40 @@ def test_a_couriers_further_trips_are_counted_apart():
 
 
 def test_the_delivery_guess_is_held_to_the_owners_labels():
-    from gatekeeper.report import delivery_guess_info
+    from gatekeeper.report import delivery_guess_info, local
 
+    a, b, c, d = (f"{NOW - s + 0.5}-own{s}" for s in (400, 500, 600, 90300))
     guesses = {
-        "a": {"guess": "delivery", "at": NOW - 100},
-        "b": {"guess": "other", "at": NOW - 200},
-        "c": {"guess": "delivery", "at": NOW - 300},
-        "d": {"guess": "other", "at": NOW - 90000},  # before the window
+        a: {"guess": "delivery", "at": NOW - 100, "features": {"package_left": True}},
+        b: {"guess": "other", "at": NOW - 200},
+        c: {"guess": "delivery", "at": NOW - 300, "features": {"package_left": False}},
+        d: {"guess": "other", "at": NOW - 90000},  # before the window
     }
-    labels = {"a": {"label": "ups"}, "b": {"label": "food"}, "c": {"label": "household"}}
+    labels = {a: {"label": "ups"}, b: {"label": "food"}, c: {"label": "household"}}
     info = delivery_guess_info(guesses, labels, NOW - 86400)
+    # Which visits it called deliveries, by their start, earliest first (Gatekeeper#256).
     assert info == {
         "guessed": 3,
         "deliveries_guessed": 2,
+        "delivery_visits": [
+            {"at": local(NOW - 600), "package": False},
+            {"at": local(NOW - 400), "package": True},
+        ],
         "deliveries": {"right": 1, "of": 2},
         "others": {"right": 0, "of": 1},
     }
     r = build(inputs(delivery_guess=info))
     assert (
+        "Delivery guess (shadow): 3 visit(s) guessed, 2 as deliveries "
+        f"({local(NOW - 600)} no package seen, {local(NOW - 400)} package seen); "
+        "against your labels so far, deliveries 1 of 2 right, others 0 of 1" in render_text(r)
+    )
+    # A report from before the list keeps the old line.
+    del info["delivery_visits"]
+    old = render_text(build(inputs(delivery_guess=info)))
+    assert (
         "Delivery guess (shadow): 3 visit(s) guessed, 2 as deliveries; against your labels so "
-        "far, deliveries 1 of 2 right, others 0 of 1" in render_text(r)
+        "far, deliveries 1 of 2 right, others 0 of 1" in old
     )
     assert delivery_guess_info({}, labels, 0) is None
 
