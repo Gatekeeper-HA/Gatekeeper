@@ -99,5 +99,5 @@ def test_the_checks_and_top_score_are_logged_each_hour(caplog):
     with caplog.at_level(logging.INFO, logger="gatekeeper.knock"):
         _, listener, _ = listen(audio, taps, 3700)
     stats = [r.getMessage() for r in caplog.records if "knock listener stats" in r.getMessage()]
-    assert stats == [f"knock listener stats: {listener.checks} check(s) in 3600 s, top score 0.90"]
+    assert stats == [f"knock listener stats: {listener.checks} check(s) in 3600 s, top score 0.900"]
     assert listener.checks >= 2

@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Daily report: a knock score just under the threshold no longer reads as 0.50** (#258).
+  The knock listener logs the hour's top score with three decimals, and the report shows it
+  rounded down, so a 0.497 with no knock reads 0.49 instead of looking like a knock at the
+  threshold that was dropped.
+
 ## [0.4.0] - 2026-12-09
 
 Gatekeeper on your phone, and the first steps to a hub of our own. The web page has the

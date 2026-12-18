@@ -544,6 +544,12 @@ def doorbell_info(lines: list[str]) -> dict | None:
     }
 
 
+def score_down(score: float) -> str:
+    """A score with two decimals, rounded down: 0.497 is under a 0.5 threshold and reads
+    0.49, not 0.50, which looks like a sound at the threshold that wasn't a knock (#258)."""
+    return f"{math.floor(score * 100 + 1e-6) / 100:.2f}"
+
+
 def knock_stats(lines: list[str], window_start: float | None = None) -> dict:
     """The knock listener's hourly stats in the window: the sounds it checked, the top
     score, and how many hours it logged (0: no stats line, so nothing shows it listening).
@@ -2207,7 +2213,7 @@ def summary_lines(report: dict) -> list[str]:
             + (
                 f"; {kn['checks']} sound(s) checked"
                 + (f" to {kn['checked_to']}" if kn.get("checked_to") else "")
-                + f", top score {kn['top_score']:.2f}"
+                + f", top score {score_down(kn['top_score'])}"
                 + (f" in the hour to {kn['top_at']}" if kn.get("top_at") else "")
                 + (
                     ", which began before this report's window"
