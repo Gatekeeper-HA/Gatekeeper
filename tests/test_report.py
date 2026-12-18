@@ -2052,6 +2052,19 @@ def test_the_knock_listeners_checks_show_it_listening():
     assert expected + "\n" in render_text(r) + "\n"
 
 
+def test_a_top_score_just_under_the_threshold_doesnt_read_as_the_threshold():
+    # A 0.497 isn't a knock (a knock needs >= 0.5): rounded to 0.50 it read like one
+    # dropped (#258). The JSON keeps the logged value; the line rounds down.
+    log = "### gatekeeper\n" + knock_stats_line(NOW - 600, 120, "0.497")
+    r = build(inputs(knocks=[], knock_listener="on", log_text=log))
+    assert r["knocks"]["top_score"] == 0.497
+    assert "top score 0.49 in the hour to " in render_text(r)
+    # Older two-decimal lines still read the same.
+    log = "### gatekeeper\n" + knock_stats_line(NOW - 600, 120, "0.29")
+    r = build(inputs(knocks=[], knock_listener="on", log_text=log))
+    assert "top score 0.29 in the hour to " in render_text(r)
+
+
 def test_a_top_score_from_the_hour_that_began_before_the_window_says_so():
     # The listener's hours run from Gatekeeper's start: the window's first stats line
     # also covers the 35 minutes before it, when the previous report's last knock was.

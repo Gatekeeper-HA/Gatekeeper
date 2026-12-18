@@ -155,7 +155,7 @@ class KnockListener:
         if now - self._stats_from < STATS_SECONDS:
             return
         log.info(
-            "knock listener stats: %d check(s) in %.0f s, top score %.2f",
+            "knock listener stats: %d check(s) in %.0f s, top score %.3f",
             self._stats_checks,
             now - self._stats_from,
             self._stats_top,
