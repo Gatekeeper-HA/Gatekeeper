@@ -96,7 +96,7 @@ services:
   # buttons post to doorbell-replies without logging in; Gatekeeper reads it and
   # checks each button's signature.
   ntfy:
-    image: binwiederhier/ntfy:v2.38.3
+    image: binwiederhier/ntfy:v2.38.4
     container_name: ntfy
     restart: unless-stopped
     networks: [surveil]
